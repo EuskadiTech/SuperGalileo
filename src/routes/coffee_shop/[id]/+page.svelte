@@ -6,7 +6,9 @@
 	import Button from '$lib/comp/buttons/Button.svelte';
 	import CoffeeOptionPicker from '$lib/comp/coffee/CoffeeOptionPicker.svelte';
 	import SvgIcon from '@jamescoyle/svelte-icon';
-	import { mdiArrowLeft, mdiContentSave, mdiDelete } from '@mdi/js';
+	import { mdiCashRegister, mdiContentSave, mdiDelete, mdiReceiptText } from '@mdi/js';
+	import { changeCoffeeOrder, checkoutHref } from '$lib/wallet-coffee';
+	import { balanceFor, dataOf, orderTicketKey, WALLET_PREFIX, watchWalletIndex } from '$lib/wallets';
 	import {
 		COFFEE_PREFIX,
 		DEFAULT_COFFEE_PRICES,
@@ -32,9 +34,16 @@
 	let order = $state({});
 	let orderDetails = $state({});
 	let prices = $state(DEFAULT_COFFEE_PRICES);
-	let debtCount = $state(0);
-	let saldoMonedero = $state(0);
+	let debtCount = $state(null);
+	let person = $state(null);
+	let walletIndex = $state(null);
+	let paid = $derived(walletIndex?.paidOrders.has(`${COFFEE_PREFIX}${id}`));
+	let saldoMonedero = $derived(person && walletIndex ? balanceFor(dataOf(person), person._id, walletIndex.deltas) / 100 : 0);
 	let saving = $state(false);
+	$effect(() => {
+		walletIndex = null;
+		if (dbInstance) return watchWalletIndex(dbInstance, (index) => (walletIndex = index), (error) => toast.error(error.message));
+	});
 
 	const defaultDetails = () => ({
 		Selección: undefined,
@@ -72,42 +81,46 @@
 		}
 	}
 
-	async function countDebts(personId) {
-		debtCount = 0;
-		if (!dbInstance || !personId) return;
+	async function countDebts(personId, paidOrders) {
 		try {
 			const result = await dbInstance.allDocs({
 				startkey: COFFEE_PREFIX,
 				endkey: `${COFFEE_PREFIX}\uffff`,
 				include_docs: true
 			});
-			debtCount = result.rows.filter((row) => {
+			return result.rows.filter((row) => {
 				const data = row.doc?.data || row.doc || {};
 				return (
-					data.Estado === 'Deuda' && personIdFromValue(data.Persona) === personIdFromValue(personId)
+					!paidOrders.has(row.id) && data.Estado === 'Deuda' && personIdFromValue(data.Persona) === personIdFromValue(personId)
 				);
 			}).length;
-			try {
-				const personDoc = await dbInstance.get(`personas:${personIdFromValue(personId)}`);
-				console.log('personDoc:', personDoc);
-				saldoMonedero = parseFloat(personDoc?.data?.Monedero_Balance || 0);
-			} catch (error) {
-				if (error.status !== 404) throw error;
-				saldoMonedero = 0;
-			}
 		} catch (error) {
 			toast.error(`No se pudieron comprobar las deudas: ${error.message}`);
 		}
 	}
 
 	$effect(() => {
-		if (selectedPerson?.key) countDebts(selectedPerson.key);
+		const key = selectedPerson?.key;
+		const db = dbInstance;
+		const index = walletIndex;
+		let active = true;
+		person = null;
+		debtCount = null;
+		if (key && db && index) {
+			db.get(key).then((doc) => { if (active) person = doc; }).catch((error) => {
+				if (active && error.status !== 404) toast.error(error.message);
+			});
+			countDebts(key, index.paidOrders).then((count) => { if (active) debtCount = count ?? null; });
+		}
+		return () => { active = false; };
 	});
 
 	async function saveOrder(event) {
 		event.preventDefault();
+		if (!walletIndex || paid || saving) return;
 		const personId = personIdFromValue(selectedPerson?.key);
 		if (!personId) return toast.error('Hay que elegir una persona.');
+		if (isNew && debtCount === null) return toast.warning('No se han podido comprobar aún las deudas.');
 		if (isNew && debtCount >= 3)
 			return toast.error('Esta persona tiene tres o más comandas en deuda.');
 		saving = true;
@@ -120,7 +133,10 @@
 			Estado: order.Estado || 'Pedido'
 		};
 		try {
-			await dbInstance.put({ _id: docId, ...(isNew ? {} : { _rev: order._rev }), data });
+			const db = dbInstance;
+			const doc = { _id: docId, ...(isNew ? {} : { _rev: order._rev }), data };
+			if (isNew) await db.put(doc);
+			else await changeCoffeeOrder(db, docId, () => db.put(doc));
 			toast.success('Comanda guardada correctamente.');
 			if (isNew) {
 				goto('/coffee_shop/_next')
@@ -136,9 +152,11 @@
 	}
 
 	async function deleteOrder() {
-		if (isNew || !confirm('¿Eliminar esta comanda?')) return;
+		if (isNew || !walletIndex || paid || !confirm('¿Eliminar esta comanda?')) return;
 		try {
-			await dbInstance.remove({ _id: order._id, _rev: order._rev });
+			const db = dbInstance;
+			const { _id, _rev } = order;
+			await changeCoffeeOrder(db, _id, () => db.remove({ _id, _rev }));
 			goto('/coffee_shop');
 		} catch (error) {
 			toast.error(`No se pudo eliminar la comanda: ${error.message}`);
@@ -165,7 +183,10 @@
 	<p class="status-banner {feedback.type}">{feedback.message}</p>
 {/if}
 
-{#if dbInstance}
+{#if dbInstance && paid}
+	<p>Esta comanda ya está cobrada.</p>
+	<Button type="link" href={`/wallets/${encodeURIComponent(orderTicketKey(`${COFFEE_PREFIX}${id}`).slice(WALLET_PREFIX.length))}`} icon={mdiReceiptText} label="Ver ticket" />
+{:else if dbInstance}
 	<form class="formflex" onsubmit={saveOrder}>
 		{#if !isNew}
 			<fieldset style="padding: 0;">
@@ -243,7 +264,8 @@
 			</div>
 			<div class="hero3 grid">
 				<GridButton type="submit" label={saving ? 'Guardando...' : 'Guardar'} icon={mdiContentSave} />
-				{#if !isNew}
+				{#if !isNew && order._id && walletIndex}
+					<GridButton type="link" href={checkoutHref(order._id)} icon={mdiCashRegister} label="Cobrar comanda" />
 					<GridButton
 						type="action"
 						label="Eliminar"

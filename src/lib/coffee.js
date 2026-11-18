@@ -1,4 +1,5 @@
-import { m } from './paraglide/messages';
+import { m } from './paraglide/messages.js';
+import { getLocale } from './paraglide/runtime.js';
 
 export const COFFEE_PREFIX = 'supercafe:';
 

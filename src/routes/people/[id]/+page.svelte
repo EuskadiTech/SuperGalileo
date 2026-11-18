@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { safeRandomString, getActiveDb, getActiveDbConfig } from '$lib/db';
 	import { m } from '$lib/paraglide/messages';
+	import { balanceFor, watchWalletIndex } from '$lib/wallets';
 
 	import SvgIcon from '@jamescoyle/svelte-icon';
 	import {
@@ -30,6 +31,12 @@
 	let oculto = $state(false);
 	let markdown = $state('');
 	let monederoBalance = $state(0);
+	let walletIndex = $state(null);
+	let effectiveBalance = $derived(walletIndex ? balanceFor({ Monedero_Balance: monederoBalance }, `personas:${id}`, walletIndex.deltas) / 100 : undefined);
+	$effect(() => {
+		walletIndex = null;
+		if (db) return watchWalletIndex(db, (index) => (walletIndex = index), (error) => toast.error(error.message));
+	});
 	let existingRegions = $state([]);
 	let rev = $state('');
 
@@ -240,7 +247,7 @@
 
 					<label>
 						<b>{m.wallet_balance()}</b>
-						<input disabled type="number" step="0.01" bind:value={monederoBalance} />
+						<input disabled type="number" step="0.01" value={effectiveBalance} />
 					</label>
 
 					<label style="margin-top: 15px;">

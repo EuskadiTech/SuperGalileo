@@ -3,7 +3,7 @@
 	import { getActiveDb } from '$lib/db';
 	import userGenericIcon from '$lib/assets/user_generic.png';
 
-	let { label = 'Persona', required = false, selected = $bindable(null) } = $props();
+	let { label = 'Persona', required = false, visibleOnly = false, selected = $bindable(null) } = $props();
 
 	let people = $state([]);
 	let dbInstance = $state(null);
@@ -43,6 +43,7 @@
 				people = result.rows
 					.map((row) => {
 						const data = row.doc?.data || row.doc;
+						if (visibleOnly && data.Oculto === true) return null;
 						return {
 							key: row.doc._id,
 							label: data.Nombre || row.doc._id,

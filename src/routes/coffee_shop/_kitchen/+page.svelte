@@ -1,14 +1,23 @@
 <script>
 	import { onMount } from 'svelte';
 	import { getActiveDb } from '$lib/db';
-	import { mdiArrowLeft, mdiCoffee, mdiDelete, mdiPencil } from '@mdi/js';
+	import { mdiCashRegister, mdiDelete, mdiPencil } from '@mdi/js';
 	import SvgIcon from '@jamescoyle/svelte-icon';
 	import CoffeeOrderLayers from '$lib/comp/coffee/CoffeeOrderLayers.svelte';
 	import { COFFEE_PREFIX, ORDER_STATES, parseOrder } from '$lib/coffee';
 	import { m } from '$lib/paraglide/messages';
 	import { toast } from 'svelte5-toaster';
+	import { changeCoffeeOrder, checkoutHref } from '$lib/wallet-coffee';
+	import { watchWalletIndex } from '$lib/wallets';
+	import Button from '$lib/comp/buttons/Button.svelte';
 
 	let dbInstance = $state(null);
+	let walletIndex = $state(null);
+	let activeOrders = $derived(walletIndex ? orders.filter((order) => !walletIndex.paidOrders.has(order._id)) : []);
+	$effect(() => {
+		walletIndex = null;
+		if (dbInstance) return watchWalletIndex(dbInstance, (index) => (walletIndex = index), (error) => toast.error(error.message));
+	});
 	let orders = $state([]);
 	let people = $state({});
 	let loading = $state(true);
@@ -128,7 +137,8 @@
 	async function updateState(order, state) {
 		try {
 			const { _id, _rev, ...data } = order;
-			await dbInstance.put({ _id, _rev, data: { ...data, Estado: state } });
+			const db = dbInstance;
+			await changeCoffeeOrder(db, _id, () => db.put({ _id, _rev, data: { ...data, Estado: state } }));
 		} catch (error) {
 			toast.error(`Error al actualizar la comanda: ${error.message}`);
 		}
@@ -137,7 +147,9 @@
 	async function deleteOrder(order) {
 		if (!confirm(`¿Eliminar la comanda de ${personName(order)}?`)) return;
 		try {
-			await dbInstance.remove({ _id: order._id, _rev: order._rev });
+			const db = dbInstance;
+			const { _id, _rev } = order;
+			await changeCoffeeOrder(db, _id, () => db.remove({ _id, _rev }));
 		} catch (error) {
 			toast.error(`Error al eliminar la comanda: ${error.message}`);
 		}
@@ -185,13 +197,13 @@
 			Configura una base de datos activa en <a href="/settings/database">Ajustes de Base de Datos</a
 			>.
 		</div>
-	{:else if loading}
+	{:else if loading || !walletIndex}
 		<p class="empty-state">Cargando comandas...</p>
-	{:else if orders.length === 0}
+		{:else if activeOrders.length === 0}
 		<p class="empty-state">No hay comandas.</p>
 	{:else}
 		<section class="kitchen-grid" aria-label="Comandas de cocina">
-			{#each orders as order}
+			{#each activeOrders as order (order._id)}
 				{@const details = orderDetails(order)}
 				{@const person = personFor(order)}
 				<details
@@ -232,6 +244,7 @@
 							>
 						</div>
                         <div class="action-links">
+                            <Button type="link" href={checkoutHref(order._id)} icon={mdiCashRegister} label="Cobrar" />
                             <a
                                 class="icon-button"
                                 href={`/coffee_shop/${encodeURIComponent(order._id.replace(COFFEE_PREFIX, ''))}`}

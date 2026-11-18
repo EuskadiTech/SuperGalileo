@@ -19,7 +19,14 @@
 		parseOrder
 	} from '$lib/coffee';
 
+	import { balanceFor, watchWalletIndex } from '$lib/wallets';
+
 	let { children } = $props();
+	let walletIndex = $state(null);
+	$effect(() => {
+		walletIndex = null;
+		if (db) return watchWalletIndex(db, (index) => (walletIndex = index), console.error);
+	});
 
 	let db = $state(null);
 	let dbKey = $state('');
@@ -163,9 +170,9 @@
 
 			{#each records.toSorted((a, b) => a.data.Region.localeCompare(b.data.Region) || a.data.Nombre.localeCompare(b.data.Nombre)) as record}
 				{@const isActive = page.params.id == record._id.split(":")[1]}
-				{@const balance = Number(record.data.Monedero_Balance)}
+				{@const balance = walletIndex ? balanceFor(record.data, record._id, walletIndex.deltas) / 100 : null}
 				{@const balanceColor = balance === 0 ? 'red' : ''}
-				{@const balanceFormatted = balance.toLocaleString('es-ES', {
+				{@const balanceFormatted = balance?.toLocaleString('es-ES', {
 					style: 'currency',
 					currency: 'EUR'
 				})}

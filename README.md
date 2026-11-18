@@ -29,6 +29,16 @@ npm run dev
 npm run dev -- --open
 ```
 
+## Monederos y cobros de cafetería
+
+En **Monederos** se pueden consultar movimientos y saldos, registrar operaciones en el datáfono y seleccionar el monedero con un QR. El historial muestra un calendario con los ingresos, gastos y su diferencia por día; al seleccionar una fecha aparecen sus movimientos visibles. El color indica el volumen de ingresos más gastos en relación con el día de mayor actividad del mes, no la diferencia. Los totales incluyen operaciones completadas, incluso archivadas, pero no transferencias. Desde una comanda o desde cocina, **Cobrar** abre el datáfono con el importe y la persona de la comanda. Al cobrarla desaparece de las listas activas; al revertir el ticket vuelve a aparecer.
+
+El módulo usa la base PouchDB activa y el mismo acceso que el resto de la aplicación. `personas:*` conserva `Monedero_Balance` como saldo inicial; los nuevos tickets `pagos:*` con `WalletLedger` aportan los cambios al saldo. Si ya hay tickets históricos sin esa marca, se muestran sin volver a aplicar sus importes. No se importan datos de otras bases ni se activa la promoción de recargas, que estaba deshabilitada en el módulo anterior.
+
+Cada movimiento registra sus efectos en un solo documento. La sincronización entre dispositivos es eventual: para evitar que dos cobros simultáneos usen el mismo saldo, opera desde un único terminal si los dispositivos no están sincronizados.
+
+Pruebas del módulo: `node --test tests/wallets.test.js`.
+
 ## Building
 
 To create a production version of your app:

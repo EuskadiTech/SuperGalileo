@@ -17,7 +17,14 @@
 		parseOrder
 	} from '$lib/coffee';
 
+	import { balanceFor, watchWalletIndex } from '$lib/wallets';
+
 	let { children } = $props();
+	let walletIndex = $state(null);
+	$effect(() => {
+		walletIndex = null;
+		if (db) return watchWalletIndex(db, (index) => (walletIndex = index), console.error);
+	});
 
 	let db = $state(null);
 	let dbKey = $state('');
@@ -179,6 +186,13 @@
 	}
 
 	async function handleChange({ id, deleted, doc }) {
+		if (id.startsWith('personas:') && people.has(id)) {
+			const updated = new Map(people);
+			if (deleted) updated.delete(id);
+			else if (doc) updated.set(id, doc);
+			people = updated;
+			return;
+		}
 		if (!id.startsWith(`${PREFIX}:`)) return;
 
 		if (deleted) {
@@ -262,12 +276,13 @@
 				<a href="/coffee_shop/_start">Iniciar</a>
 			</div>
 
-			{#each sortRecords(records) as record}
+			{#each walletIndex ? sortRecords(records.filter((record) => !walletIndex.paidOrders.has(record._id))) : [] as record (record._id)}
 				{@const person = getPerson(record)}
 				{@const personId = getPersonId(record)}
 				{@const price = getOrderPrice(prices, record)}
 				{@const isActive = page.params.id === personId}
-				{@const canPay = person?.data?.Monedero_Balance >= price}
+				{@const balance = person ? balanceFor(person.data ?? person, person._id, walletIndex.deltas) : 0}
+				{@const canPay = balance >= calculateOrderPrice(parseOrder(record.data?.Comanda), prices)}
 
 				<a
 					class="record"

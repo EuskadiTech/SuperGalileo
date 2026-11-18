@@ -1,5 +1,5 @@
 <script>
-	import { onMount, onDestroy } from 'svelte';
+	import { onMount, onDestroy, untrack } from 'svelte';
 	import SvgIcon from '@jamescoyle/svelte-icon';
 	import {
 		mdiRefresh,
@@ -23,13 +23,16 @@
 		groupByFields = [], // e.g. [{ label: 'Región', key: 'Region' }]
 		columns = [], // e.g. [{ label: 'Nombre', key: 'Nombre' }]
 		rowSnippet = null, // Custom row snippet
+		includeItem = null,
+		initialSortBy = '',
+		initialSortDirection = 'asc',
 		onLoad = null // Callback when data is loaded
 	} = $props();
 	let rawItems = $state([]);
 	let searchQuery = $state('');
 	let activeFilters = $state({});
-	let sortBy = $state('');
-	let sortDirection = $state('asc'); // 'asc' | 'desc'
+	let sortBy = $state(untrack(() => initialSortBy));
+	let sortDirection = $state(untrack(() => initialSortDirection)); // 'asc' | 'desc'
 	let groupBy = $state('');
 	let collapsedGroups = $state({});
 	let loading = $state(false);
@@ -41,6 +44,7 @@
 		filterFields.forEach((field) => {
 			const values = new Set();
 			rawItems.forEach((item) => {
+				if (includeItem && !includeItem(item)) return;
 				const val = item[field];
 				if (val !== undefined && val !== null && val !== '') {
 					values.add(val);
@@ -87,6 +91,7 @@
 	let processedItems = $derived.by(() => {
 		// 1. Filter
 		let items = rawItems.filter((item) => {
+			if (includeItem && !includeItem(item)) return false;
 			// Search query
 			const matchesSearch =
 				!searchQuery ||
@@ -193,6 +198,7 @@
 						rawItems = [...rawItems, normalized];
 					}
 				}
+				onLoad?.(rawItems);
 			})
 			.on('error', (err) => {
 				console.warn('DataTable changes feed error:', err);
