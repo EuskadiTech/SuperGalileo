@@ -1,0 +1,31 @@
+name: Deploy to Git Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: pages-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'deploy' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: custom
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install dependencies and build
+        run: npm ci --no-audit --no-fund && npm run build
+
+      - name: Deploy to Git Pages
+        if: github.event_name != 'pull_request'
+        uses: https://codeberg.org/git-pages/action@v2
+        with:
+          site: https://supergalileo.tech.eus/
+          server: pages.16w.eu
+          token: ${{ forge.token }}
+          source: ./build/

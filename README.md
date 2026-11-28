@@ -49,4 +49,8 @@ npm run build
 
 You can preview the production build with `npm run preview`.
 
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+## Git Pages
+
+El workflow de Forgejo compila la aplicación en `build/` y la publica en `https://supergalileo.tech.eus/` mediante el servidor Git Pages `pages.16w.eu` al actualizar `main` o lanzarlo manualmente. Los pull requests solo compilan la aplicación. El runner necesita Node.js compatible con las dependencias y acceso al servidor Git Pages; la acción usa el token de Forgejo proporcionado al workflow.
+
+La regla de `static/_redirects` permite abrir directamente las rutas de la aplicación y recargarlas.
