@@ -4,6 +4,7 @@
 	import Button from '$lib/comp/buttons/Button.svelte';
 	import { mdiCashMultiple } from '@mdi/js';
 	import { toast } from 'svelte5-toaster';
+	import GridButton from '../buttons/GridButton.svelte';
 
 	let processing = $state(false);
 
@@ -38,7 +39,7 @@
 	}
 </script>
 
-<Button
+<GridButton
 	onclick={chargeAll}
 	icon={mdiCashMultiple}
 	label={processing ? 'Cobrando…' : 'Cobrar todas (auto)'}
