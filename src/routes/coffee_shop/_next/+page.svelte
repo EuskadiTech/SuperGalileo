@@ -1,6 +1,7 @@
 <script>
 	import Button from '$lib/comp/buttons/Button.svelte';
 	import GridButton from '$lib/comp/buttons/GridButton.svelte';
+	import AutoCheckoutButton from '$lib/comp/coffee/AutoCheckoutButton.svelte';
 	import { mdiCoffeeMaker, mdiPlus } from '@mdi/js';
 	import { onMount } from 'svelte';
 
@@ -14,6 +15,7 @@
 	<div class="hero3 grid">
 		<GridButton type="link" href="/coffee_shop/_new" icon={mdiPlus} label="Nueva comanda" background="green" />
 		<GridButton type="link" href="/coffee_shop/_kitchen" icon={mdiCoffeeMaker} label="Preparar café" background="purple" />
+		<AutoCheckoutButton />
 	</div>
 </div>
 

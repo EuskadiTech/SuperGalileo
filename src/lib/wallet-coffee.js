@@ -5,7 +5,17 @@ import {
 	parseOrder,
 	orderSummary
 } from './coffee.js';
-import { activeTicket, dataOf, orderTicketKey, personKey, withWalletWrite } from './wallets.js';
+import {
+	activeTicket,
+	dataOf,
+	orderTicketKey,
+	personKey,
+	readPrefix,
+	saveTicket,
+	walletIndex,
+	withWalletWrite,
+	WALLET_PREFIX
+} from './wallets.js';
 
 export function changeCoffeeOrder(db, id, write) {
 	return withWalletWrite(db, async () => {
@@ -42,3 +52,44 @@ export async function loadCoffeeCheckout(db, id) {
 }
 
 export const checkoutHref = (orderId) => `/wallets/terminal?coffee=${encodeURIComponent(orderId)}`;
+
+export async function autoCheckoutCoffee(db, { method = 'Tarjeta', onProgress } = {}) {
+	if (!['Efectivo', 'Tarjeta'].includes(method)) throw new Error('Método de cobro no válido.');
+
+	const [{ rows: orderRows }, { paidOrders }] = await Promise.all([
+		db.allDocs({
+			startkey: COFFEE_PREFIX,
+			endkey: `${COFFEE_PREFIX}\uffff`,
+			include_docs: true
+		}),
+		readPrefix(db, WALLET_PREFIX).then(({ rows }) => walletIndex(rows.map(({ doc }) => doc)))
+	]);
+
+	const orders = orderRows.map(({ doc }) => doc).filter(Boolean);
+	const pending = orders.filter((order) => !paidOrders.has(order._id));
+	const result = { total: pending.length, charged: 0, failed: [] };
+
+	for (const order of pending) {
+		try {
+			await saveTicket(db, {
+				id: orderTicketKey(order._id),
+				draft: {
+					Tipo: 'Gasto',
+					Metodo: method,
+					Monto: 0,
+					Persona: personKey(dataOf(order).Persona)
+				},
+				coffee: {
+					id: order._id,
+					load: () => loadCoffeeCheckout(db, order._id)
+				}
+			});
+			result.charged += 1;
+		} catch (error) {
+			result.failed.push({ order, error });
+		}
+		onProgress?.(result);
+	}
+
+	return result;
+}
