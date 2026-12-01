@@ -81,14 +81,17 @@ export function decryptValue(value, key) {
 }
 
 function encryptDoc(doc, key) {
-	if (!key || !doc) return doc;
+	if (!doc) return doc;
+	const { _encrypted, ...persistentDoc } = doc;
+	doc = persistentDoc;
+	if (!key) return doc;
 	// Skip internal PouchDB documents (_local/checkpoints, _design/views)
 	if (doc._id && (doc._id.startsWith('_local/') || doc._id.startsWith('_design/'))) {
 		return doc;
 	}
 	const encrypted = { ...doc };
     for (const field in encrypted) {
-        if (field !== '_id' && field !== '_rev') {
+        if (!field.startsWith('_')) {
             encrypted[field] = encryptValue(encrypted[field], key);
         }
     }
@@ -102,9 +105,8 @@ function decryptDoc(doc, key) {
 		return doc;
 	}
 	const decrypted = { ...doc };
-	decrypted._encrypted = true; // Mark the document as decrypted
     for (const field in decrypted) {
-        if (field !== '_id' && field !== '_rev') {
+        if (!field.startsWith('_')) {
             decrypted[field] = decryptValue(decrypted[field], key);
         }
     }
@@ -137,55 +139,36 @@ function wrapPouchDBWithEncryption(db, keyOrDbName, options = {}) {
 		return keyOrDbName;
 	};
 
-	const originalGet = db.get.bind(db);
-	db.get = async function (id, ...args) {
-		const key = getKey();
-		const doc = await originalGet(id, ...args);
-		return decryptDoc(doc, key);
-	};
-
-	const originalPut = db.put.bind(db);
-	db.put = async function (doc, ...args) {
-		const key = getKey();
-		const encrypted = encryptDoc(doc, key);
-		return originalPut(encrypted, ...args);
-	};
-
-	const originalPost = db.post.bind(db);
-	db.post = async function (doc, ...args) {
-		const key = getKey();
-		const encrypted = encryptDoc(doc, key);
-		return originalPost(encrypted, ...args);
-	};
-
-	const originalBulkDocs = db.bulkDocs.bind(db);
-	db.bulkDocs = async function (docs, ...args) {
-		const key = getKey();
-		let encryptedDocs = docs;
-		if (Array.isArray(docs)) {
-			encryptedDocs = docs.map((d) => encryptDoc(d, key));
-		} else if (docs && Array.isArray(docs.docs)) {
-			encryptedDocs = {
-				...docs,
-				docs: docs.docs.map((d) => encryptDoc(d, key))
-			};
-		}
-		return originalBulkDocs(encryptedDocs, ...args);
-	};
-
-	const originalAllDocs = db.allDocs.bind(db);
-	db.allDocs = async function (...args) {
-		const key = getKey();
-		const result = await originalAllDocs(...args);
-		if (result && result.rows) {
-			result.rows.forEach((row) => {
-				if (row.doc) {
-					row.doc = decryptDoc(row.doc, key);
-				}
-			});
+	// Preserve both promise and callback APIs used internally by PouchDB.
+	function wrapMethod(name, transformArgs, transformResult = (value) => value) {
+		const original = db[name].bind(db);
+		db[name] = function (...args) {
+			const callback = typeof args.at(-1) === 'function' ? args.pop() : null;
+			const key = getKey();
+			const result = Promise.resolve().then(() => original(...transformArgs(args, key)))
+				.then((value) => transformResult(value, key));
+			if (callback) {
+				result.then((value) => callback(null, value), (error) => callback(error));
+			}
+			// taskqueue re-enters this method with an internal callback and awaits its return.
+			return result;
+		};
+	}
+	wrapMethod('get', (args) => args, decryptDoc);
+	for (const name of ['put', 'post']) {
+		wrapMethod(name, ([doc, ...args], key) => [encryptDoc(doc, key), ...args]);
+	}
+	wrapMethod('bulkDocs', ([docs, ...args], key) => [
+		Array.isArray(docs) ? docs.map((doc) => encryptDoc(doc, key)) : {
+			...docs, docs: Array.isArray(docs?.docs) ? docs.docs.map((doc) => encryptDoc(doc, key)) : docs?.docs
+		}, ...args
+	]);
+	wrapMethod('allDocs', (args) => args, (result, key) => {
+		for (const row of result?.rows || []) {
+			if (row.doc) row.doc = decryptDoc(row.doc, key);
 		}
 		return result;
-	};
+	});
 
 	// Only wrap changes feed for local databases, not remote ones used in replication
 	if (!skipChanges) {

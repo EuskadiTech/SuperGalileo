@@ -1,5 +1,5 @@
 <script>
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { getActiveDb, getActiveDbConfig, safeRandomString } from '$lib/db';
@@ -11,7 +11,8 @@
 	import { toast } from 'svelte5-toaster';
 
 	let idParam = $derived(page.params.id);
-	let isNew = $derived(idParam === '_new');
+	let savedId = $state(null);
+	let isNew = $derived(idParam === '_new' && !savedId);
 
 	let activeDbName = $state('');
 	let dbInstance = $state(null);
@@ -19,7 +20,9 @@
 	let asunto = $state('');
 	let contenido = $state('');
 	let autor = $state(null);
-	let rev = $state('');
+	let loadedDoc = $state(null);
+	let saving = $state(false);
+	let loadVersion = 0;
 
 	function loadActiveDatabase() {
 		const activeDb = getActiveDbConfig();
@@ -32,27 +35,35 @@
 		}
 	}
 
-	async function loadData(idParam) {
+	async function loadData(id = idParam) {
+		const version = ++loadVersion;
+		loadedDoc = null;
+		asunto = '';
+		contenido = '';
+		autor = null;
 		if (!dbInstance) return;
 		if (isNew) {
 			asunto = '';
 			contenido = '';
 			autor = null;
-			rev = '';
+			loadedDoc = null;
 			return
 		};
 
 		try {
-			const doc = await dbInstance.get(`notas:${idParam}`);
+			const doc = await dbInstance.get(savedId || `notas:${id}`);
+			if (version !== loadVersion) return;
 			const data = doc.data || doc;
 			asunto = data.Asunto || '';
 			contenido = data.Contenido || '';
+			autor = null;
 			if (data.Autor) {
 				const personId = data.Autor.startsWith('personas:') ? data.Autor : 'personas:' + data.Autor;
 				autor = { key: personId, label: personId };
 			}
-			rev = doc._rev;
+			loadedDoc = doc;
 		} catch (err) {
+			if (version !== loadVersion) return;
 			if (err.status === 404) {
 				console.error('La nota solicitada no existe.');
 			} else {
@@ -63,42 +74,46 @@
 
 	async function saveNote(e) {
 		e.preventDefault();
-		if (!dbInstance) return;
+		if (!dbInstance || saving || (!isNew && !loadedDoc)) return;
 
 		const docId = isNew
 			? `notas:${safeRandomString()}` // Use default size
 			: `notas:${idParam}`;
 
-		const payload = {
-			_id: docId,
-			data: {
-				Asunto: asunto.trim(),
-				Contenido: contenido,
-				Autor: (autor?.key || ':').split(':')[1] || null
-			}
+		const payload = { ...(loadedDoc || { _id: docId }) };
+		const fields = {
+			Asunto: asunto.trim(),
+			Contenido: contenido,
+			Autor: (autor?.key || ':').split(':')[1] || null
 		};
-
-		if (!isNew && rev) {
-			payload._rev = rev;
+		if (!loadedDoc || loadedDoc.data) {
+			payload.data = { ...(loadedDoc?.data || {}), ...fields };
+		} else {
+			Object.assign(payload, fields);
 		}
+		const version = loadVersion;
+		saving = true;
 
 		try {
-			await dbInstance.put(payload);
+			const result = await dbInstance.put(payload);
+			if (version !== loadVersion) return;
+			loadedDoc = { ...payload, _rev: result.rev };
+			savedId = result.id;
 			toast.success('¡Guardado!')
-			loadData(idParam);
-			//goto('/notes');
+			await goto(`/notes/${encodeURIComponent(result.id.slice('notas:'.length))}`, { replaceState: true });
 		} catch (err) {
 			toast.error('Error al guardar', {description: err.message})
+		} finally {
+			saving = false;
 		}
 	}
 
 	async function deleteNote() {
+		if (!dbInstance || isNew || !loadedDoc || saving) return;
 		if (!confirm(`¿Seguro que deseas eliminar la nota "${asunto}"?`)) return;
-		if (!dbInstance || isNew) return;
 
 		try {
-			const doc = await dbInstance.get(`notas:${idParam}`);
-			await dbInstance.remove(doc);
+			await dbInstance.remove(loadedDoc);
 			toast.success('¡Borrado!')
 			goto('/notes');
 		} catch (err) {
@@ -124,7 +139,12 @@
 
 	$effect(() => {
 		if (dbInstance && idParam) {
-			loadData(idParam);
+			const id = idParam;
+			untrack(() => {
+				savedId = null;
+				loadedDoc = null;
+				loadData(id);
+			});
 			window.dispatchEvent(new CustomEvent('sidebar-closed'));
 		}
 	});
@@ -143,7 +163,7 @@
 				icon={mdiPrinter}
 				label="Imprimir"
 			/>
-			{#if isNew }
+			{#if !isNew && loadedDoc }
 				<Button
 					type="action"
 					onclick={deleteNote}
