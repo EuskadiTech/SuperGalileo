@@ -1,18 +1,23 @@
 <script>
 	import { page } from '$app/state';
-	let { children } = $props();
-	import { onMount } from 'svelte';
+	import { setContext, onMount } from 'svelte';
 	import { getActiveDb } from '$lib/db';
 	import { readInventory, stockAt, createMovement, saveEntity, movementCsv } from '$lib/inventory';
 
+	let { children } = $props();
 	let db = $state(null);
 	let records = $state([]);
 	let error = $state('');
 	let notice = $state('');
 	let busy = $state(false);
 	let loading = $state(true);
-	let tab = $derived(({ '/inventory': 'stock', '/inventory/': 'stock', '/inventory/movement': 'movement', '/inventory/history': 'history', '/inventory/catalog': 'catalog' })[page.url.pathname] || 'stock');
-	let kind = $state('product');
+	let kind = $derived(
+		page.url.pathname.endsWith('/locations')
+			? 'location'
+			: page.url.pathname.endsWith('/categories')
+				? 'category'
+				: 'product'
+	);
 	let editing = $state(null);
 	let name = $state('');
 	let sku = $state('');
@@ -61,7 +66,160 @@
 		)
 	);
 	let entities = $derived(records.filter((r) => r.kind === kind));
+	let entityTitle = $derived(
+		{ product: 'Productos', location: 'Ubicaciones', category: 'Categorías' }[kind]
+	);
 	const titleOf = (id) => records.find((r) => r._id === id)?.name || 'Sin categoría';
+	const inventory = {
+		get db() {
+			return db;
+		},
+		get records() {
+			return records;
+		},
+		get error() {
+			return error;
+		},
+		get notice() {
+			return notice;
+		},
+		get busy() {
+			return busy;
+		},
+		get loading() {
+			return loading;
+		},
+		get kind() {
+			return kind;
+		},
+		get editing() {
+			return editing;
+		},
+		get name() {
+			return name;
+		},
+		set name(value) {
+			name = value;
+		},
+		get sku() {
+			return sku;
+		},
+		set sku(value) {
+			sku = value;
+		},
+		get unit() {
+			return unit;
+		},
+		set unit(value) {
+			unit = value;
+		},
+		get categoryId() {
+			return categoryId;
+		},
+		set categoryId(value) {
+			categoryId = value;
+		},
+		get productId() {
+			return productId;
+		},
+		set productId(value) {
+			productId = value;
+		},
+		get type() {
+			return type;
+		},
+		set type(value) {
+			type = value;
+		},
+		get fromId() {
+			return fromId;
+		},
+		set fromId(value) {
+			fromId = value;
+		},
+		get toId() {
+			return toId;
+		},
+		set toId(value) {
+			toId = value;
+		},
+		get quantity() {
+			return quantity;
+		},
+		set quantity(value) {
+			quantity = value;
+		},
+		get note() {
+			return note;
+		},
+		set note(value) {
+			note = value;
+		},
+		get search() {
+			return search;
+		},
+		set search(value) {
+			search = value;
+		},
+		get locationFilter() {
+			return locationFilter;
+		},
+		set locationFilter(value) {
+			locationFilter = value;
+		},
+		get categoryFilter() {
+			return categoryFilter;
+		},
+		set categoryFilter(value) {
+			categoryFilter = value;
+		},
+		get since() {
+			return since;
+		},
+		set since(value) {
+			since = value;
+		},
+		get until() {
+			return until;
+		},
+		set until(value) {
+			until = value;
+		},
+		get products() {
+			return products;
+		},
+		get locations() {
+			return locations;
+		},
+		get categories() {
+			return categories;
+		},
+		get movements() {
+			return movements;
+		},
+		get visibleProducts() {
+			return visibleProducts;
+		},
+		get history() {
+			return history;
+		},
+		get entities() {
+			return entities;
+		},
+		get entityTitle() {
+			return entityTitle;
+		},
+		labels,
+		titleOf,
+		stockAt,
+		resetEntity,
+		submitEntity,
+		submitMovement,
+		edit,
+		archive,
+		exportCsv
+	};
+	setContext('inventory', inventory);
 
 	function resetEntity() {
 		editing = null;
@@ -70,6 +228,12 @@
 		unit = 'ud';
 		categoryId = '';
 	}
+
+	$effect(() => {
+		kind;
+		resetEntity();
+	});
+
 	async function connect() {
 		const version = ++generation;
 		feed?.cancel();
@@ -103,6 +267,7 @@
 			if (version === generation) loading = false;
 		}
 	}
+
 	async function refresh(instance = db, version = generation) {
 		const request = ++readVersion;
 		try {
@@ -112,13 +277,14 @@
 			if (version === generation) error = e.message;
 		}
 	}
+
 	async function persist(action) {
 		if (busy || !db) return;
 		busy = true;
 		error = '';
 		notice = '';
-		const instance = db,
-			version = generation;
+		const instance = db;
+		const version = generation;
 		try {
 			const fresh = await readInventory(instance);
 			if (version !== generation) return;
@@ -136,11 +302,13 @@
 			busy = false;
 		}
 	}
+
 	async function submitEntity(event) {
 		event.preventDefault();
 		if (await persist((fresh) => saveEntity({ kind, name, sku, unit, categoryId }, fresh, editing)))
 			resetEntity();
 	}
+
 	async function submitMovement(event) {
 		event.preventDefault();
 		if (
@@ -152,6 +320,7 @@
 			note = '';
 		}
 	}
+
 	function edit(entity) {
 		editing = entity;
 		name = entity.name;
@@ -159,6 +328,7 @@
 		unit = entity.unit || 'ud';
 		categoryId = entity.categoryId || '';
 	}
+
 	function archive(entity) {
 		persist((fresh) => {
 			if (entity.archived) saveEntity(entity, fresh, entity);
@@ -176,6 +346,7 @@
 			return { ...entity, archived: !entity.archived };
 		});
 	}
+
 	function exportCsv() {
 		const url = URL.createObjectURL(
 			new Blob([movementCsv(history)], { type: 'text/csv;charset=utf-8' })
@@ -186,6 +357,7 @@
 		link.click();
 		URL.revokeObjectURL(url);
 	}
+
 	onMount(() => {
 		connect();
 		window.addEventListener('database-changed', connect);
@@ -199,291 +371,189 @@
 	});
 </script>
 
-<svelte:head><title>Almacén e inventario · SuperGalileo</title></svelte:head>
+<svelte:head><title>Inventario · SuperGalileo</title></svelte:head>
+
 <div class="inventory">
-	<header>
-		<a href="/">← Inicio</a>
-		<h1>Almacén e inventario</h1>
+	<header class="app-header">
+		<div class="breadcrumbs">
+			<a href="/">Aplicaciones</a><span>/</span><strong>Inventario</strong>
+		</div>
+		<a class="home-link" href="/" aria-label="Volver a inicio">SG</a>
 	</header>
+	<div class="module-heading">
+		<div class="module-mark" aria-hidden="true">INV</div>
+		<div>
+			<p class="module-kicker">GESTIÓN DE ALMACÉN</p>
+			<h1>Inventario</h1>
+			<p class="module-description">
+				Controla tus productos, existencias y operaciones desde un solo lugar.
+			</p>
+		</div>
+	</div>
 	{#if error}<p role="alert" class="error">{error}</p>{/if}
-	{#if notice}<p role="status">{notice}</p>{/if}
-	{#if loading}<p>Cargando inventario…</p>
-	{:else if !db}<p>Conecta una base de datos para usar el almacén.</p>
-		<a href="/settings/database">Configurar base de datos</a>
+	{#if notice}<p role="status" aria-live="polite" aria-atomic="true" class="notice">
+			{notice}
+		</p>{/if}
+	{#if loading}
+		<p class="loading" role="status" aria-live="polite">Cargando inventario…</p>
+	{:else if !db}
+		<div class="connection-card">
+			<strong>Base de datos no conectada</strong>
+			<p>Conecta una base de datos para consultar y gestionar el almacén.</p>
+			<a href="/settings/database">Configurar base de datos</a>
+		</div>
 	{:else}
-		<nav aria-label="Páginas del almacén">
-			{#each [['stock', 'Existencias', '/inventory'], ['movement', 'Registrar movimiento', '/inventory/movement'], ['history', 'Historial', '/inventory/history'], ['catalog', 'Catálogo', '/inventory/catalog']] as [value, label, href] (value)}
-				<a class="nav-link" class:active={tab === value} aria-current={tab === value ? 'page' : undefined} {href}>{label}</a>
-			{/each}
-		</nav>
-		{#if tab === 'stock' || tab === 'history'}
-			<div class="filters">
-				<label>Buscar<input bind:value={search} placeholder="Producto o referencia" /></label>
-				<label
-					>Ubicación<select bind:value={locationFilter}
-						><option value="">Todas</option>{#each locations as l (l._id)}<option value={l._id}
-								>{l.name}{l.archived ? ' (archivada)' : ''}</option
-							>{/each}</select
-					></label
-				>
-				<label
-					>Categoría<select bind:value={categoryFilter}
-						><option value="">Todas</option>{#each categories as c (c._id)}<option value={c._id}
-								>{c.name}</option
-							>{/each}</select
-					></label
-				>
-			</div>
-		{/if}
-		{#if tab === 'stock'}
-			<h2>Existencias por ubicación</h2>
-			{#if !products.length || !locations.length}<p>
-					Crea productos y ubicaciones en Catálogo y registra una entrada para añadir existencias.
-				</p>{/if}
-			<div class="table">
-				<table>
-					<thead
-						><tr
-							><th>Producto</th><th>Referencia</th><th>Categoría</th><th>Ubicación</th><th
-								>Existencias</th
-							></tr
-						></thead
-					><tbody>
-						{#each visibleProducts as p (p._id)}{#each locations.filter((l) => !locationFilter || l._id === locationFilter) as l (l._id)}
-								<tr
-									><td>{p.name}{p.archived ? ' (archivado)' : ''}</td><td>{p.sku}</td><td
-										>{titleOf(p.categoryId)}</td
-									><td>{l.name}</td><td class:negative={stockAt(records, p._id, l._id) < 0}
-										>{stockAt(records, p._id, l._id)} {p.unit}</td
-									></tr
-								>
-							{/each}{/each}
-					</tbody>
-				</table>
-			</div>
-		{:else if tab === 'movement'}
-			<h2>Registrar movimiento</h2>
-			<p>
-				Las existencias iniciales se registran como entradas. Para corregir una operación, registra
-				el movimiento contrario e indica el motivo.
-			</p>
-			<form onsubmit={submitMovement}>
-				<fieldset disabled={busy}>
-					<label
-						>Producto<select required bind:value={productId}
-							><option value="">Seleccionar</option
-							>{#each products.filter((p) => !p.archived) as p (p._id)}<option value={p._id}
-									>{p.name} · {p.unit}</option
-								>{/each}</select
-						></label
-					>
-					<label
-						>Tipo<select bind:value={type}
-							>{#each Object.entries(labels) as [value, label] (value)}<option {value}
-									>{label}</option
-								>{/each}</select
-						></label
-					>
-					{#if type !== 'in'}<label
-							>Origen<select required bind:value={fromId}
-								><option value="">Seleccionar</option
-								>{#each locations.filter((l) => !l.archived) as l (l._id)}<option value={l._id}
-										>{l.name}</option
-									>{/each}</select
-							></label
-						>{/if}
-					{#if type !== 'out'}<label
-							>Destino<select required bind:value={toId}
-								><option value="">Seleccionar</option
-								>{#each locations.filter((l) => !l.archived) as l (l._id)}<option value={l._id}
-										>{l.name}</option
-									>{/each}</select
-							></label
-						>{/if}
-					{#if productId && fromId && type !== 'in'}<p>
-							Disponible en origen: {stockAt(records, productId, fromId)}
-							{products.find((p) => p._id === productId)?.unit}
-						</p>{/if}
-					<label
-						>Cantidad<input
-							required
-							type="number"
-							min="0.000001"
-							max="1000000000"
-							step="0.000001"
-							bind:value={quantity}
-						/></label
-					>
-					<label>Motivo o referencia<textarea bind:value={note}></textarea></label>
-					<button type="submit">{busy ? 'Guardando…' : 'Registrar movimiento'}</button>
-				</fieldset>
-			</form>
-			<p>
-				La sincronización entre dispositivos no bloquea salidas simultáneas. Coordina las salidas
-				desde un único terminal; revisa cualquier saldo negativo tras sincronizar.
-			</p>
-		{:else if tab === 'history'}
-			<h2>Historial de movimientos</h2>
-			<div class="filters">
-				<label>Desde (UTC)<input type="date" bind:value={since} /></label><label
-					>Hasta (UTC)<input type="date" bind:value={until} /></label
-				><button onclick={exportCsv}>Exportar CSV</button>
-			</div>
-			<p>
-				{history.length} movimientos. El CSV incluye categoría, unidad, origen, destino y motivo para
-				analíticas.
-			</p>
-			<div class="table">
-				<table>
-					<thead
-						><tr
-							><th>Fecha</th><th>Tipo</th><th>Producto</th><th>Origen</th><th>Destino</th><th
-								>Cantidad</th
-							><th>Motivo</th></tr
-						></thead
-					><tbody>
-						{#each history as m (m._id)}<tr
-								><td>{new Date(m.createdAt).toLocaleString('es')}</td><td>{labels[m.type]}</td><td
-									>{m.productName}</td
-								><td>{m.fromName || '—'}</td><td>{m.toName || '—'}</td><td>{m.quantity} {m.unit}</td
-								><td>{m.note}</td></tr
-							>{:else}<tr><td colspan="7">No hay movimientos con estos filtros.</td></tr>{/each}
-					</tbody>
-				</table>
-			</div>
-		{:else}
-			<h2>Catálogo</h2>
-			<label
-				>Gestionar<select bind:value={kind} onchange={resetEntity} disabled={busy}
-					><option value="product">Productos</option><option value="location">Ubicaciones</option
-					><option value="category">Categorías</option></select
-				></label
-			>
-			<form onsubmit={submitEntity}>
-				<fieldset disabled={busy}>
-					<legend>{editing ? 'Editar registro' : 'Nuevo registro'}</legend>
-					<label>Nombre<input required bind:value={name} /></label>
-					{#if kind === 'product'}
-						<label>Referencia<input bind:value={sku} /></label><label
-							>Unidad<input required bind:value={unit} placeholder="ud, kg, l…" /></label
-						>
-						<label
-							>Categoría<select bind:value={categoryId}
-								><option value="">Sin categoría</option
-								>{#each categories.filter((c) => !c.archived || c._id === categoryId) as c (c._id)}<option
-										value={c._id}>{c.name}</option
-									>{/each}</select
-							></label
-						>
-					{/if}
-					<button type="submit">Guardar</button>{#if editing}<button
-							type="button"
-							onclick={resetEntity}>Cancelar</button
-						>{/if}
-				</fieldset>
-			</form>
-			<ul>
-				{#each entities as entity (entity._id)}<li>
-						<span
-							>{entity.name}{entity.kind === 'product'
-								? ` · ${entity.sku || 'Sin referencia'} · ${entity.unit}`
-								: ''}{entity.archived ? ' (archivado)' : ''}</span
-						><button disabled={busy} onclick={() => edit(entity)}>Editar</button><button
-							disabled={busy}
-							onclick={() => archive(entity)}>{entity.archived ? 'Restaurar' : 'Archivar'}</button
-						>
-					</li>{:else}<li>No hay registros todavía.</li>{/each}
-			</ul>
-		{/if}
+		{@render children()}
 	{/if}
-	{@render children()}
 </div>
 
 <style>
 	.inventory {
-		max-width: 1200px;
-		margin: auto;
+		--ink: #25232a;
+		--muted: #716d78;
+		--line: #e5e3e8;
+		--accent: #714b67;
+		--accent-dark: #593a50;
+		--surface: #fff;
+		--canvas: #f7f7f8;
+		width: min(100%, 1480px);
+		min-height: 100vh;
+		margin: 0 auto;
+		padding: 0 clamp(1rem, 3vw, 2.75rem) 3rem;
+		background: var(--canvas);
+		color: var(--ink);
+		font-family: Inter, Arial, sans-serif;
+		font-size: 15px;
+		line-height: 1.45;
 	}
-	nav,
-	.filters {
+	.app-header {
 		display: flex;
-		flex-wrap: wrap;
-		gap: 0.75rem;
-		margin: 1rem 0;
-		align-items: end;
+		align-items: center;
+		justify-content: space-between;
+		min-height: 54px;
+		border-bottom: 1px solid var(--line);
 	}
-	button,
-	.nav-link,
-	input,
-	select,
-	textarea {
-		font: inherit;
-		padding: 0.6rem;
-		border: 1px solid #aaa;
-		border-radius: 0.35rem;
+	.breadcrumbs {
+		display: flex;
+		align-items: center;
+		gap: 0.55rem;
+		color: var(--muted);
+		font-size: 0.83rem;
 	}
-	button {
-		cursor: pointer;
-		background: #f3f4f6;
-		color: #17212b;
+	.breadcrumbs a,
+	.home-link {
+		color: inherit;
+		text-decoration: none;
 	}
-	.nav-link { display: inline-block; text-decoration: none; padding: 0.6rem; border: 1px solid #aaa; border-radius: 0.35rem; background: #f3f4f6; color: #17212b; }
-	.nav-link:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #176b70; outline-offset: 2px; }
-	button.active,
-	.nav-link.active,
-	button[type='submit'] {
-		background: #183e43;
+	.breadcrumbs a:hover {
+		color: var(--accent);
+	}
+	.breadcrumbs strong {
+		color: var(--ink);
+		font-weight: 650;
+	}
+	.home-link {
+		display: grid;
+		width: 31px;
+		height: 31px;
+		place-items: center;
+		border-radius: 50%;
+		background: var(--accent);
 		color: white;
+		font-size: 0.7rem;
+		font-weight: 750;
+		letter-spacing: 0.02em;
 	}
-	button:disabled {
-		opacity: 0.6;
-		cursor: wait;
-	}
-	label {
+	.module-heading {
 		display: flex;
-		flex-direction: column;
-		gap: 0.3rem;
-		margin-bottom: 0.7rem;
+		align-items: center;
+		gap: 1rem;
+		padding: 1.8rem 0 1.15rem;
 	}
-	fieldset {
-		border: 0;
-		padding: 0;
-		max-width: 36rem;
+	.module-mark {
+		display: grid;
+		width: 52px;
+		height: 52px;
+		flex: 0 0 52px;
+		place-items: center;
+		border-radius: 12px;
+		background: #f0e9ef;
+		color: var(--accent);
+		font-size: 1.7rem;
 	}
-	form {
-		margin: 1rem 0;
-	}
-	.table {
-		overflow-x: auto;
-	}
-	table {
-		width: 100%;
-		border-collapse: collapse;
-	}
-	th,
-	td {
-		padding: 0.7rem;
-		border-bottom: 1px solid #ddd;
+	.module-heading h1 {
+		margin: 0;
+		color: var(--ink);
+		font-size: 1.6rem;
+		font-weight: 650;
+		letter-spacing: -0.035em;
+		line-height: 1.15;
 		text-align: left;
 	}
+	.module-kicker {
+		margin: 0 0 0.2rem;
+		color: var(--accent);
+		font-size: 0.65rem;
+		font-weight: 750;
+		letter-spacing: 0.11em;
+	}
+	.module-description {
+		margin: 0.25rem 0 0;
+		color: var(--muted);
+		font-size: 0.88rem;
+	}
+	:global(.inventory :is(a, button, input, select, textarea):focus-visible) {
+		outline: 3px solid #d5a545;
+		outline-offset: 2px;
+	}
 	.error,
-	.negative {
-		color: #a21919;
+	.notice,
+	.loading,
+	.connection-card {
+		margin: 0.75rem 0;
+		padding: 0.85rem 1rem;
+		border: 1px solid var(--line);
+		border-radius: 6px;
+		background: var(--surface);
+		line-height: 1.45;
 	}
-	ul {
-		padding: 0;
-		list-style: none;
+	.error {
+		border-color: #efc9c6;
+		background: #fff5f4;
+		color: #962e2a;
 	}
-	li {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.5rem;
-		border-bottom: 1px solid #ddd;
-		padding: 0.75rem 0;
+	.notice {
+		border-color: #cce4d3;
+		background: #f2faf4;
+		color: #27623c;
 	}
-	li span {
-		flex: 1;
-		min-width: 10rem;
+	.loading {
+		color: var(--muted);
+	}
+	.connection-card {
+		display: grid;
+		justify-items: start;
+		gap: 0.4rem;
+		padding: 1.2rem;
+	}
+	.connection-card p {
+		margin: 0;
+		color: var(--muted);
+	}
+	.connection-card a {
+		color: var(--accent);
+		font-weight: 650;
+	}
+	@media (max-width: 600px) {
+		.inventory {
+			padding-right: 1rem;
+			padding-left: 1rem;
+		}
+		.module-heading {
+			align-items: flex-start;
+		}
+		.module-description {
+			max-width: 34ch;
+		}
 	}
 </style>

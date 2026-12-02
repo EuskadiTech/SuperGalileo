@@ -1,1 +1,5 @@
-<svelte:head><title>Almacén · SuperGalileo</title></svelte:head>
+<script>
+	import CatalogEditor from '$lib/comp/inventory/CatalogEditor.svelte';
+</script>
+
+<CatalogEditor />
