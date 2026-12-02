@@ -9,6 +9,7 @@
 	<GridButton type="link" href="/people" icon={mdiAccountGroup} label={m.people()} />
 	<GridButton type="link" href="/coffee_shop" icon={mdiCoffee} label={m.coffee_shop()} />
 	<GridButton type="link" href="/wallets" icon={mdiWallet} label={m.wallets()} />
+	<GridButton type="link" href="/inventory" icon={mdiWarehouse} label="Almacén" />
 	<GridButton type="link" href="/notes" icon={mdiNote} label={m.notes()} />
 	<GridButton type="link" href="/settings" icon={mdiCog} label={m.settings()} />
 </div>

@@ -39,6 +39,18 @@ Cada movimiento registra sus efectos en un solo documento. La sincronización en
 
 Pruebas del módulo: `node --test tests/wallets.test.js`.
 
+## Almacén e inventario
+
+El acceso **Almacén** de la pantalla inicial abre `/inventory`. En **Catálogo** se crean y editan ubicaciones, categorías y productos (referencia, unidad y categoría). Registra las existencias iniciales como entradas; después puedes registrar entradas, salidas y traslados entre ubicaciones. Se admiten cantidades de hasta seis decimales. Las salidas se validan contra las existencias locales actuales.
+
+Las existencias se calculan a partir de documentos `inventory:movement:*` de la base activa, usando el mismo cifrado y sincronización que el resto de la aplicación. Cada traslado se guarda en un único documento para conservar juntos origen y destino. Los movimientos guardan fecha UTC y los nombres, referencia, unidad y categoría del momento de la operación. El historial permite filtrar por fechas UTC, texto, ubicación y categoría, y exportar el resultado a CSV para analíticas.
+
+Los movimientos no se editan ni eliminan desde la interfaz: las correcciones se registran como operaciones contrarias con su motivo. Los registros del catálogo se archivan y restauran; no se pueden archivar productos o ubicaciones con existencias, ni cambiar la unidad de un producto con movimientos. No hay conversión automática de unidades ni descuentos automáticos por ventas de cafetería.
+
+La sincronización es eventual: dos terminales sin sincronizar podrían registrar salidas sobre las mismas existencias. Coordina las salidas desde un único terminal y revisa los saldos negativos que se resaltan tras sincronizar.
+
+Verificación: `node --test tests/inventory.test.js`. Para la prueba de interfaz con Svelte y PouchDB en memoria, instala las dependencias de `tests/isolated-harness` y ejecuta `node tests/inventory-dom.cjs`.
+
 ## Building
 
 To create a production version of your app:
