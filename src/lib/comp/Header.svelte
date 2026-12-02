@@ -184,7 +184,7 @@
 
 <nav aria-label="Breadcrumb" class="breadcrumbs no-print">
 	<div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
-		<button class="menu-toggle" onclick={toggleSidebar}>
+		<button class="menu-toggle" onclick={toggleSidebar} aria-label={m.menu()}>
 			<SvgIcon path={mdiMenu} type="mdi" size="1.5em" />
 		</button>
 		<a class="short-name" href="/" style="font-weight: bold;">{m.app_name_short()}</a>
@@ -196,7 +196,12 @@
 		{#if databases.length > 0}
 			<div class="database-switcher-container">
 				<SvgIcon type="mdi" path={mdiDatabase} size="24" />
-				<select class="database-switcher" onchange={handleDatabaseChange} value={activeDatabaseId}>
+				<select
+					class="database-switcher"
+					onchange={handleDatabaseChange}
+					value={activeDatabaseId}
+					aria-label={m.database()}
+				>
 					{#each databases as db}
 						<option value={db.id}>{db.name}</option>
 					{/each}
@@ -214,6 +219,7 @@
 				class="language-switcher"
 				onchange={(e) => setLocale(e.target.value)}
 				value={getLocale()}
+				aria-label={m.language()}
 			>
 				<option value="es">Español</option>
 				<option value="en">English</option>

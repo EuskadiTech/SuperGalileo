@@ -62,6 +62,7 @@
   "infusion": "Infusion",
   "lactosefree": "Lactose-free",
   "language": "Language",
+  "menu": "Menu",
   "load_failed": "Error loading data: {error}",
   "loading": "Loading...",
   "middletemp": "Mild",
