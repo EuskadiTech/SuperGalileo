@@ -196,7 +196,12 @@
 		{#if databases.length > 0}
 			<div class="database-switcher-container">
 				<SvgIcon type="mdi" path={mdiDatabase} size="24" />
-				<select\n\t\t\t\t\tclass="database-switcher"\n\t\t\t\t\tonchange={handleDatabaseChange}\n\t\t\t\t\tvalue={activeDatabaseId}\n\t\t\t\t\taria-label={m.database()}\n\t\t\t\t>
+				<select
+					class="database-switcher"
+					onchange={handleDatabaseChange}
+					value={activeDatabaseId}
+					aria-label={m.database()}
+				>
 					{#each databases as db}
 						<option value={db.id}>{db.name}</option>
 					{/each}
