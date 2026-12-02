@@ -415,9 +415,9 @@
 		--accent-dark: #593a50;
 		--surface: #fff;
 		--canvas: #f7f7f8;
-		width: min(100%, 1480px);
 		overflow-y: auto;
 		flex: 1;
+		height: 100%;
 		margin: 0 auto;
 		padding: 0 clamp(1rem, 3vw, 2.75rem) 3rem;
 		background: var(--canvas);

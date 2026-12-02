@@ -9,7 +9,6 @@
 
 <svelte:head><title>{inventory.entityTitle} · Catálogo</title></svelte:head>
 <main class="inventory-page">
-	<InventoryNav current="catalog" />
 	<header class="page-title">
 		<div>
 			<p class="eyebrow">CONFIGURACIÓN</p>

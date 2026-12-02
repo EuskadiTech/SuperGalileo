@@ -1,8 +1,10 @@
 <script>
+	import { goto } from '$app/navigation';
+
 	let { current } = $props();
 </script>
 
-<select class="section-nav" aria-label="Secciones del inventario" onchange={(e) => (window.location.href = e.target.value)} bind:value={current}>
+<select class="section-nav" aria-label="Secciones del inventario" onchange={(e) => goto(e.currentTarget.value)} bind:value={current}>
 	<option value="/inventory">Resumen</option>
 	<option value="/inventory/movement">Operaciones</option>
 	<option value="/inventory/history">Historial</option>

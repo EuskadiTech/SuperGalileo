@@ -1,15 +1,18 @@
 <script>
 	import { getContext } from 'svelte';
 	import InventoryNav from '$lib/comp/inventory/InventoryNav.svelte';
+	import { mdiArrowDown, mdiArrowUp, mdiSwapHorizontal } from '@mdi/js';
+	import SvgIcon from '@jamescoyle/svelte-icon';
+	import IconCardButton from '$lib/comp/buttons/IconCardButton.svelte';
 
 	const inventory = getContext('inventory');
 	const stock = (productId, locationId) =>
 		inventory.stockAt(inventory.records, productId, locationId);
 	const unitFor = (id) => inventory.products.find((product) => product._id === id)?.unit || '';
 	const operationTypes = [
-		{ value: 'in', title: 'Recepción', description: 'Entrada de productos', mark: 'IN' },
-		{ value: 'out', title: 'Entrega', description: 'Salida de productos', mark: 'OUT' },
-		{ value: 'transfer', title: 'Traslado', description: 'Entre ubicaciones', mark: 'TR' }
+		{ value: 'in', title: 'Recepción', description: 'Entrada de productos', icon: mdiArrowDown },
+		{ value: 'out', title: 'Entrega', description: 'Salida de productos', icon: mdiArrowUp},
+		{ value: 'transfer', title: 'Traslado', description: 'Entre ubicaciones', icon: mdiSwapHorizontal }
 	];
 	function submit(event) {
 		inventory.submitMovement(event);
@@ -18,38 +21,30 @@
 
 <svelte:head><title>Nuevo movimiento · Inventario</title></svelte:head>
 
-<main class="inventory-page">
-	<InventoryNav current="movement" />
-	<header class="page-title">
-		<div>
-			<p class="eyebrow">OPERACIONES</p>
-			<h2>Nuevo movimiento</h2>
-			<p>Actualiza las existencias con una recepción, entrega o traslado.</p>
+<section class="card">
+	<div>
+		<h2>Nuevo movimiento</h2>
+		<p class="subtitle">Actualiza las existencias con una recepción, entrega o traslado.</p>
+		<a class="back-link" href="/inventory/history">
+			Ver historial
+			<span aria-hidden="true">›</span>
+		</a>
+	</div>
+</section>
+<form onsubmit={submit}>
+	<fieldset class="card" disabled={inventory.busy}>
+		<h3>¿Qué operación quieres realizar?</h3>
+		<div class="type-options" role="group" aria-label="Tipo de movimiento">
+			{#each operationTypes as operation (operation.value)}
+			<IconCardButton title={operation.title} subtitle={operation.description} icon={operation.icon}
+				selected={inventory.type === operation.value}
+				onclick={() => (inventory.type = operation.value)}
+			/>
+			{/each}
 		</div>
-		<a class="back-link" href="/inventory/history"
-			>Ver historial <span aria-hidden="true">›</span></a
-		>
-	</header>
-
-	<form onsubmit={submit}>
+	</fieldset>
+	<main class="inventory-page">
 		<fieldset disabled={inventory.busy}>
-			<legend>¿Qué operación quieres realizar?</legend>
-			<div class="type-options" role="group" aria-label="Tipo de movimiento">
-				{#each operationTypes as operation (operation.value)}
-					<button
-						type="button"
-						class:selected={inventory.type === operation.value}
-						aria-pressed={inventory.type === operation.value}
-						onclick={() => (inventory.type = operation.value)}
-					>
-						<span class="type-mark">{operation.mark}</span>
-						<span class="type-copy"
-							><strong>{operation.title}</strong><small>{operation.description}</small></span
-						>
-					</button>
-				{/each}
-			</div>
-
 			<div class="form-divider"></div>
 			<div class="form-grid">
 				<label class="wide"
@@ -122,8 +117,8 @@
 				>
 			</div>
 		</fieldset>
-	</form>
-</main>
+	</main>
+</form>
 
 <style>
 	.inventory-page {
@@ -167,49 +162,19 @@
 	.back-link:hover {
 		text-decoration: underline;
 	}
-	form {
-		max-width: 860px;
-		padding: 1.15rem;
-		border: 1px solid var(--line);
-		border-radius: 5px;
-		background: #fff;
-	}
-	fieldset {
-		min-width: 0;
-		border: 0;
-		padding: 0;
-	}
-	legend {
-		margin-bottom: 0.75rem;
-		color: var(--ink);
-		font-size: 0.9rem;
-		font-weight: 650;
-	}
 	.type-options {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 0.55rem;
+		margin-top: 0.5rem;
 	}
-	.type-options button {
+	.type-options .card {
 		display: flex;
 		min-height: 65px;
 		align-items: center;
 		gap: 0.6rem;
-		padding: 0.6rem;
-		border: 1px solid var(--line);
-		border-radius: 4px;
-		background: #fff;
-		color: var(--ink);
-		text-align: left;
 		cursor: pointer;
-	}
-	.type-options button:hover,
-	.type-options button.selected {
-		border-color: #a9889f;
-		background: #fbf8fa;
-	}
-	.type-options button.selected {
-		box-shadow: inset 0 0 0 1px var(--accent);
+		text-align: left;
 	}
 	.type-mark {
 		display: grid;

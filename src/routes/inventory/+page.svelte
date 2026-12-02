@@ -2,7 +2,15 @@
 	import { getContext } from 'svelte';
 	import InventoryNav from '$lib/comp/inventory/InventoryNav.svelte';
 	import SvgIcon from '@jamescoyle/svelte-icon';
-	import { mdiMapMarker, mdiPackageVariant, mdiPackageVariantClosed, mdiPackageVariantClosedCheck, mdiSwapHorizontal, mdiTag } from '@mdi/js';
+	import {
+		mdiMapMarker,
+		mdiPackageVariant,
+		mdiPackageVariantClosed,
+		mdiPackageVariantClosedCheck,
+		mdiSwapHorizontal,
+		mdiTag
+	} from '@mdi/js';
+	import IconCardButton from '$lib/comp/buttons/IconCardButton.svelte';
 
 	const inventory = getContext('inventory');
 	const stock = (productId, locationId) =>
@@ -81,36 +89,32 @@
 </section>
 
 <div class="stats">
-	<a
-		class="operation-card receipt card"
+	<IconCardButton
 		href="/inventory/movement"
+		icon={mdiPackageVariant}
+		title="Recepciones"
+		subtitle="Ha llegado un paquete"
 		onclick={() => (inventory.type = 'in')}
-	>
-		<span class="operation-symbol" aria-hidden="true"><SvgIcon type="mdi" path={mdiPackageVariant} size={24} /></span>
-		<span class="operation-copy"
-			><strong>Recepciones</strong><small>Ha llegado un paquete</small></span
-		>
-	</a>
-	<a
-		class="operation-card delivery card"
+	/>
+	<IconCardButton
 		href="/inventory/movement"
+		icon={mdiPackageVariantClosed}
+		title="Entregas"
+		subtitle="He cogido material"
 		onclick={() => (inventory.type = 'out')}
-	>
-		<span class="operation-symbol" aria-hidden="true"><SvgIcon type="mdi" path={mdiPackageVariantClosed} size={24} /></span>
-		<span class="operation-copy"><strong>Entregas</strong><small>He cogido material</small></span>
-	</a>
-	<a
-		class="operation-card transfer card"
+		iconColor="#426b9d"
+		iconBackground="#e9f1fb"
+	/>
+	<IconCardButton
 		href="/inventory/movement"
+		icon={mdiSwapHorizontal}
+		title="Traslados"
+		subtitle="Lo he cambiado de sitio"
 		onclick={() => (inventory.type = 'transfer')}
-	>
-		<span class="operation-symbol" aria-hidden="true"><SvgIcon type="mdi" path={mdiSwapHorizontal} size={24} /></span>
-		<span class="operation-copy"
-			><strong>Traslados</strong><small>Lo he cambiado de sitio</small></span
-		>
-	</a>
+		iconColor="#9c6a1e"
+		iconBackground="#fff3df"
+	/>
 </div>
-
 <section class="card">
 	<div>
 		<h3 id="stock-title">Existencias por ubicación</h3>
@@ -119,7 +123,11 @@
 	</div>
 </section>
 
-<main class="inventory-page" style="display: none;" data-comment="hidden: will replace with a subpage.">
+<main
+	class="inventory-page"
+	style="display: none;"
+	data-comment="hidden: will replace with a subpage."
+>
 	<section class="stock-section" aria-labelledby="stock-title">
 		<div class="filters" role="search">
 			<label class="search-field"
@@ -290,63 +298,6 @@
 		margin-left: auto;
 		color: #97939d;
 		font-size: 0.7rem;
-	}
-	.operation-grid {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 0.65rem;
-	}
-	.operation-card {
-		display: flex;
-		min-height: 68px;
-		align-items: center;
-		gap: 0.7rem;
-		margin: 0;
-		transition:
-			border-color 0.15s,
-			background 0.15s;
-	}
-	.operation-card:hover {
-		border-color: #c8b7c4;
-		background: #fcf9fb;
-	}
-	.operation-symbol {
-		display: grid;
-		width: 37px;
-		height: 37px;
-		flex: 0 0 37px;
-		place-items: center;
-		border-radius: 4px;
-		background: #f2eaf1;
-		color: #714b67;
-		font-size: 0.63rem;
-		font-weight: 750;
-	}
-	.delivery .operation-symbol {
-		background: #e9f1fb;
-		color: #426b9d;
-	}
-	.transfer .operation-symbol {
-		background: #fff3df;
-		color: #9c6a1e;
-	}
-	.operation-copy {
-		display: grid;
-		min-width: 0;
-		gap: 0.18rem;
-	}
-	.operation-copy strong {
-		font-size: 0.82rem;
-		font-weight: 650;
-	}
-	.operation-copy small {
-		color: var(--muted);
-		font-size: 0.72rem;
-	}
-	.operation-arrow {
-		margin-left: auto;
-		color: #96919c;
-		font-size: 1.35rem;
 	}
 	.filters {
 		display: flex;

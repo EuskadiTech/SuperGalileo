@@ -12,7 +12,6 @@
 <svelte:head><title>Historial de movimientos · Inventario</title></svelte:head>
 
 <main class="inventory-page">
-	<InventoryNav current="history" />
 	<header class="page-title">
 		<div>
 			<p class="eyebrow">TRAZABILIDAD</p>
