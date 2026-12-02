@@ -9,6 +9,7 @@
 		label,
 		icon = mdiLink,
 		background,
+		size = 'medium',
 		disabled = false,
 		spin = false
 	} = $props();
@@ -22,7 +23,7 @@
 
 {#if isLink}
 	<a
-		class="btn"
+		class={`btn ${size}`}
 		class:sidebar={isSidebar}
 		{href}
 		aria-disabled={disabled}
@@ -34,7 +35,7 @@
 	</a>
 {:else}
 	<button
-		class="btn"
+		class={`btn ${size}`}
 		type={type === 'submit' ? 'submit' : 'button'}
 		{onclick}
 		style:background={buttonBackground}

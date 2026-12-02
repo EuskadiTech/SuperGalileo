@@ -3,6 +3,9 @@
 	import { setContext, onMount } from 'svelte';
 	import { getActiveDb } from '$lib/db';
 	import { readInventory, stockAt, createMovement, saveEntity, movementCsv } from '$lib/inventory';
+	import Button from '$lib/comp/buttons/Button.svelte';
+	import { mdiPlus, mdiPlusThick } from '@mdi/js';
+	import InventoryNav from '$lib/comp/inventory/InventoryNav.svelte';
 
 	let { children } = $props();
 	let db = $state(null);
@@ -369,6 +372,7 @@
 			window.removeEventListener('database-updated', connect);
 		};
 	});
+	var currentPage = $derived(page.url.pathname);
 </script>
 
 <svelte:head><title>Inventario · SuperGalileo</title></svelte:head>
@@ -378,18 +382,10 @@
 		<div class="breadcrumbs">
 			<a href="/">Aplicaciones</a><span>/</span><strong>Inventario</strong>
 		</div>
-		<a class="home-link" href="/" aria-label="Volver a inicio">SG</a>
+		<Button href="/inventory/movement" size="small" label="Nuevo movimiento" icon={mdiPlusThick} />
 	</header>
-	<div class="module-heading">
-		<div class="module-mark" aria-hidden="true">INV</div>
-		<div>
-			<p class="module-kicker">GESTIÓN DE ALMACÉN</p>
-			<h1>Inventario</h1>
-			<p class="module-description">
-				Controla tus productos, existencias y operaciones desde un solo lugar.
-			</p>
-		</div>
-	</div>
+	<InventoryNav current={currentPage} />
+
 	{#if error}<p role="alert" class="error">{error}</p>{/if}
 	{#if notice}<p role="status" aria-live="polite" aria-atomic="true" class="notice">
 			{notice}
@@ -408,6 +404,9 @@
 </div>
 
 <style>
+	:global(section.content:has(.inventory)) {
+		padding: 0 !important;
+	}
 	.inventory {
 		--ink: #25232a;
 		--muted: #716d78;
@@ -417,7 +416,8 @@
 		--surface: #fff;
 		--canvas: #f7f7f8;
 		width: min(100%, 1480px);
-		min-height: 100vh;
+		overflow-y: auto;
+		flex: 1;
 		margin: 0 auto;
 		padding: 0 clamp(1rem, 3vw, 2.75rem) 3rem;
 		background: var(--canvas);
@@ -430,8 +430,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		min-height: 54px;
-		border-bottom: 1px solid var(--line);
+		margin: 7.5px 0;
+		gap: 7.5px;
 	}
 	.breadcrumbs {
 		display: flex;
@@ -440,8 +440,7 @@
 		color: var(--muted);
 		font-size: 0.83rem;
 	}
-	.breadcrumbs a,
-	.home-link {
+	.breadcrumbs a {
 		color: inherit;
 		text-decoration: none;
 	}
@@ -451,56 +450,6 @@
 	.breadcrumbs strong {
 		color: var(--ink);
 		font-weight: 650;
-	}
-	.home-link {
-		display: grid;
-		width: 31px;
-		height: 31px;
-		place-items: center;
-		border-radius: 50%;
-		background: var(--accent);
-		color: white;
-		font-size: 0.7rem;
-		font-weight: 750;
-		letter-spacing: 0.02em;
-	}
-	.module-heading {
-		display: flex;
-		align-items: center;
-		gap: 1rem;
-		padding: 1.8rem 0 1.15rem;
-	}
-	.module-mark {
-		display: grid;
-		width: 52px;
-		height: 52px;
-		flex: 0 0 52px;
-		place-items: center;
-		border-radius: 12px;
-		background: #f0e9ef;
-		color: var(--accent);
-		font-size: 1.7rem;
-	}
-	.module-heading h1 {
-		margin: 0;
-		color: var(--ink);
-		font-size: 1.6rem;
-		font-weight: 650;
-		letter-spacing: -0.035em;
-		line-height: 1.15;
-		text-align: left;
-	}
-	.module-kicker {
-		margin: 0 0 0.2rem;
-		color: var(--accent);
-		font-size: 0.65rem;
-		font-weight: 750;
-		letter-spacing: 0.11em;
-	}
-	.module-description {
-		margin: 0.25rem 0 0;
-		color: var(--muted);
-		font-size: 0.88rem;
 	}
 	:global(.inventory :is(a, button, input, select, textarea):focus-visible) {
 		outline: 3px solid #d5a545;
@@ -548,12 +497,6 @@
 		.inventory {
 			padding-right: 1rem;
 			padding-left: 1rem;
-		}
-		.module-heading {
-			align-items: flex-start;
-		}
-		.module-description {
-			max-width: 34ch;
 		}
 	}
 </style>

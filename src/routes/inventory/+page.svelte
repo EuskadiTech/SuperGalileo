@@ -1,6 +1,8 @@
 <script>
 	import { getContext } from 'svelte';
 	import InventoryNav from '$lib/comp/inventory/InventoryNav.svelte';
+	import SvgIcon from '@jamescoyle/svelte-icon';
+	import { mdiMapMarker, mdiPackageVariant, mdiPackageVariantClosed, mdiPackageVariantClosedCheck, mdiSwapHorizontal, mdiTag } from '@mdi/js';
 
 	const inventory = getContext('inventory');
 	const stock = (productId, locationId) =>
@@ -22,104 +24,103 @@
 
 <svelte:head><title>Resumen de inventario · SuperGalileo</title></svelte:head>
 
-<main class="inventory-page">
-	<InventoryNav current="stock" />
+<section class="card">
+	<div>
+		<h2>Resumen del inventario</h2>
+		<p class="subtitle">Una vista rápida de tus existencias y actividad reciente.</p>
+	</div>
+</section>
 
-	<section class="welcome-row">
+<section class="stats" aria-label="Indicadores del inventario">
+	<article class="stat-card card">
+		<span class="stat-icon products-icon" aria-hidden="true"
+			><SvgIcon type="mdi" path={mdiPackageVariant} size={24} /></span
+		>
 		<div>
-			<p class="eyebrow">PANEL DE CONTROL</p>
-			<h2>Resumen del inventario</h2>
-			<p class="subtitle">Una vista rápida de tus existencias y actividad reciente.</p>
+			<span class="stat-label">Productos activos</span><strong>{activeProducts.length}</strong>
 		</div>
-	</section>
-
-	<section class="stats" aria-label="Indicadores del inventario">
-		<article class="stat-card">
-			<span class="stat-icon products-icon" aria-hidden="true">PR</span>
-			<div>
-				<span class="stat-label">Productos activos</span><strong>{activeProducts.length}</strong>
-			</div>
-			<a href="/inventory/catalog/products" aria-label="Ver productos">›</a>
-		</article>
-		<article class="stat-card">
-			<span class="stat-icon locations-icon" aria-hidden="true">UB</span>
-			<div>
-				<span class="stat-label">Ubicaciones</span><strong>{activeLocations.length}</strong>
-			</div>
-			<a href="/inventory/catalog/locations" aria-label="Ver ubicaciones">›</a>
-		</article>
-		<article class="stat-card">
-			<span class="stat-icon categories-icon" aria-hidden="true">CA</span>
-			<div>
-				<span class="stat-label">Categorías</span><strong
-					>{inventory.categories.filter((c) => !c.archived).length}</strong
-				>
-			</div>
-			<a href="/inventory/catalog/categories" aria-label="Ver categorías">›</a>
-		</article>
-		<article class="stat-card">
-			<span class="stat-icon stock-icon" aria-hidden="true">ST</span>
-			<div>
-				<span class="stat-label">Unidades en stock</span><strong
-					>{totalOnHand.toLocaleString('es')}</strong
-				>
-			</div>
-			<span class="stat-unit">total</span>
-		</article>
-	</section>
-
-	<section class="operations" aria-labelledby="operations-title">
-		<div class="section-title">
-			<div>
-				<h3 id="operations-title">Operaciones</h3>
-				<p>Registra movimientos de mercancía</p>
-			</div>
+		<a href="/inventory/catalog/products" aria-label="Ver productos">›</a>
+	</article>
+	<article class="stat-card card">
+		<span class="stat-icon locations-icon" aria-hidden="true"
+			><SvgIcon type="mdi" path={mdiMapMarker} size={24} /></span
+		>
+		<div>
+			<span class="stat-label">Ubicaciones</span><strong>{activeLocations.length}</strong>
 		</div>
-		<div class="operation-grid">
-			<a
-				class="operation-card receipt"
-				href="/inventory/movement"
-				onclick={() => (inventory.type = 'in')}
+		<a href="/inventory/catalog/locations" aria-label="Ver ubicaciones">›</a>
+	</article>
+	<article class="stat-card card">
+		<span class="stat-icon categories-icon" aria-hidden="true"
+			><SvgIcon type="mdi" path={mdiTag} size={24} /></span
+		>
+		<div>
+			<span class="stat-label">Categorías</span><strong
+				>{inventory.categories.filter((c) => !c.archived).length}</strong
 			>
-				<span class="operation-symbol" aria-hidden="true">IN</span>
-				<span class="operation-copy"
-					><strong>Recepciones</strong><small>Registrar una entrada</small></span
-				>
-				<span class="operation-arrow" aria-hidden="true">›</span>
-			</a>
-			<a
-				class="operation-card delivery"
-				href="/inventory/movement"
-				onclick={() => (inventory.type = 'out')}
-			>
-				<span class="operation-symbol" aria-hidden="true">OUT</span>
-				<span class="operation-copy"
-					><strong>Entregas</strong><small>Registrar una salida</small></span
-				>
-				<span class="operation-arrow" aria-hidden="true">›</span>
-			</a>
-			<a
-				class="operation-card transfer"
-				href="/inventory/movement"
-				onclick={() => (inventory.type = 'transfer')}
-			>
-				<span class="operation-symbol" aria-hidden="true">TR</span>
-				<span class="operation-copy"
-					><strong>Traslados internos</strong><small>Mover entre ubicaciones</small></span
-				>
-				<span class="operation-arrow" aria-hidden="true">›</span>
-			</a>
 		</div>
-	</section>
+		<a href="/inventory/catalog/categories" aria-label="Ver categorías">›</a>
+	</article>
+	<article class="stat-card card">
+		<span class="stat-icon stock-icon" aria-hidden="true"
+			><SvgIcon type="mdi" path={mdiPackageVariantClosedCheck} size={24} /></span
+		>
+		<div>
+			<span class="stat-label">Unidades en stock</span><strong
+				>{totalOnHand.toLocaleString('es')}</strong
+			>
+		</div>
+		<span class="stat-unit">total</span>
+	</article>
+</section>
+<section class="card">
+	<div>
+		<h3 id="operations-title">Operaciones</h3>
+		<p class="subtitle">Registra movimientos de mercancía</p>
+	</div>
+</section>
 
+<div class="stats">
+	<a
+		class="operation-card receipt card"
+		href="/inventory/movement"
+		onclick={() => (inventory.type = 'in')}
+	>
+		<span class="operation-symbol" aria-hidden="true"><SvgIcon type="mdi" path={mdiPackageVariant} size={24} /></span>
+		<span class="operation-copy"
+			><strong>Recepciones</strong><small>Ha llegado un paquete</small></span
+		>
+	</a>
+	<a
+		class="operation-card delivery card"
+		href="/inventory/movement"
+		onclick={() => (inventory.type = 'out')}
+	>
+		<span class="operation-symbol" aria-hidden="true"><SvgIcon type="mdi" path={mdiPackageVariantClosed} size={24} /></span>
+		<span class="operation-copy"><strong>Entregas</strong><small>He cogido material</small></span>
+	</a>
+	<a
+		class="operation-card transfer card"
+		href="/inventory/movement"
+		onclick={() => (inventory.type = 'transfer')}
+	>
+		<span class="operation-symbol" aria-hidden="true"><SvgIcon type="mdi" path={mdiSwapHorizontal} size={24} /></span>
+		<span class="operation-copy"
+			><strong>Traslados</strong><small>Lo he cambiado de sitio</small></span
+		>
+	</a>
+</div>
+
+<section class="card">
+	<div>
+		<h3 id="stock-title">Existencias por ubicación</h3>
+		<p class="subtitle">Consulta las cantidades disponibles en cada ubicación.</p>
+		<a href="/inventory/history">Ver historial <span aria-hidden="true">›</span></a>
+	</div>
+</section>
+
+<main class="inventory-page" style="display: none;" data-comment="hidden: will replace with a subpage.">
 	<section class="stock-section" aria-labelledby="stock-title">
-		<div class="section-title stock-title">
-			<div>
-				<h3 id="stock-title">Existencias por ubicación</h3>
-				<p>Consulta las cantidades disponibles en cada ubicación.</p>
-			</div>
-			<a href="/inventory/history">Ver historial <span aria-hidden="true">›</span></a>
-		</div>
 		<div class="filters" role="search">
 			<label class="search-field"
 				><span aria-hidden="true">⌕</span><input
@@ -201,23 +202,6 @@
 	.inventory-page {
 		color: var(--ink);
 	}
-	.welcome-row,
-	.section-title {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 1rem;
-	}
-	.welcome-row {
-		margin: 0 0 1.15rem;
-	}
-	.eyebrow {
-		margin: 0 0 0.25rem;
-		color: var(--accent);
-		font-size: 0.65rem;
-		font-weight: 750;
-		letter-spacing: 0.11em;
-	}
 	h2,
 	h3 {
 		margin: 0;
@@ -235,8 +219,7 @@
 		font-weight: 650;
 		line-height: 1.3;
 	}
-	.subtitle,
-	.section-title p {
+	.subtitle {
 		margin: 0.25rem 0 0;
 		color: var(--muted);
 		font-size: 0.84rem;
@@ -253,10 +236,7 @@
 		min-height: 90px;
 		align-items: center;
 		gap: 0.75rem;
-		padding: 0.9rem 1rem;
-		border: 1px solid var(--line);
-		border-radius: 5px;
-		background: var(--surface);
+		margin: 0;
 	}
 	.stat-icon {
 		display: grid;
@@ -311,17 +291,6 @@
 		color: #97939d;
 		font-size: 0.7rem;
 	}
-	.operations,
-	.stock-section {
-		margin: 0 0 1.15rem;
-		padding: 1rem;
-		border: 1px solid var(--line);
-		border-radius: 5px;
-		background: var(--surface);
-	}
-	.section-title {
-		margin-bottom: 0.85rem;
-	}
 	.operation-grid {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -332,11 +301,7 @@
 		min-height: 68px;
 		align-items: center;
 		gap: 0.7rem;
-		padding: 0.65rem 0.75rem;
-		border: 1px solid var(--line);
-		border-radius: 4px;
-		color: var(--ink);
-		text-decoration: none;
+		margin: 0;
 		transition:
 			border-color 0.15s,
 			background 0.15s;
@@ -382,19 +347,6 @@
 		margin-left: auto;
 		color: #96919c;
 		font-size: 1.35rem;
-	}
-	.stock-title {
-		margin-bottom: 0.8rem;
-	}
-	.stock-title > a {
-		color: var(--accent);
-		font-size: 0.79rem;
-		font-weight: 600;
-		text-decoration: none;
-		white-space: nowrap;
-	}
-	.stock-title > a:hover {
-		text-decoration: underline;
 	}
 	.filters {
 		display: flex;
@@ -545,11 +497,6 @@
 		}
 	}
 	@media (max-width: 600px) {
-		.welcome-row {
-			align-items: flex-start;
-			flex-direction: column;
-		}
-		.operations,
 		.stock-section {
 			padding: 0.75rem;
 		}
