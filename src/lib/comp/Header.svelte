@@ -214,6 +214,7 @@
 				class="language-switcher"
 				onchange={(e) => setLocale(e.target.value)}
 				value={getLocale()}
+				aria-label={m.language()}
 			>
 				<option value="es">Español</option>
 				<option value="en">English</option>
