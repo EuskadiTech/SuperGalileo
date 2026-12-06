@@ -23,4 +23,5 @@
 <div class="hero3 grid">
 	<Button type="link" href="/settings/database" icon={mdiDatabase} label={m.database()} />
 	<Button type="link" href="/settings/app" icon={mdiCog} label={m.app_settings()} />
+	<Button type="link" href="/onboarding" icon={mdiAccountGroup} label="Persona y preferencias" />
 </div>

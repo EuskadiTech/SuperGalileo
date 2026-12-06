@@ -24,6 +24,7 @@
 	import CoffeeOrderLayers from '$lib/comp/coffee/CoffeeOrderLayers.svelte';
 	import { toast } from 'svelte5-toaster';
 	import GridButton from '$lib/comp/buttons/GridButton.svelte';
+	import { DEFAULT_PREFERENCES, activePersonKey, readPreferences } from '$lib/preferences';
 
 	let id = $derived(page.params.id);
 	let isNew = $derived(id === '_new');
@@ -38,8 +39,10 @@
 	let person = $state(null);
 	let walletIndex = $state(null);
 	let paid = $derived(walletIndex?.paidOrders.has(`${COFFEE_PREFIX}${id}`));
-	let saldoMonedero = $derived(person && walletIndex ? balanceFor(dataOf(person), person._id, walletIndex.deltas) / 100 : 0);
+	let saldoMonedero = $derived(person && person._id === selectedPerson?.key && walletIndex ? balanceFor(dataOf(person), person._id, walletIndex.deltas) / 100 : null);
 	let saving = $state(false);
+	let personError = $state('');
+	let preferences = $state({ ...DEFAULT_PREFERENCES });
 	$effect(() => {
 		walletIndex = null;
 		if (dbInstance) return watchWalletIndex(dbInstance, (index) => (walletIndex = index), (error) => toast.error(error.message));
@@ -77,7 +80,7 @@
 				label: order.Persona
 			};
 		} catch (error) {
-			toast.error(`No se pudo cargar la comanda: ${error.message}`);
+			feedback = { type: 'error', message: `No se pudo cargar la comanda: ${error.message}` };
 		}
 	}
 
@@ -95,7 +98,7 @@
 				);
 			}).length;
 		} catch (error) {
-			toast.error(`No se pudieron comprobar las deudas: ${error.message}`);
+			feedback = { type: 'error', message: `No se pudieron comprobar las deudas: ${error.message}` };
 		}
 	}
 
@@ -106,9 +109,10 @@
 		let active = true;
 		person = null;
 		debtCount = null;
+		personError = '';
 		if (key && db && index) {
 			db.get(key).then((doc) => { if (active) person = doc; }).catch((error) => {
-				if (active && error.status !== 404) toast.error(error.message);
+				if (active) personError = error.status === 404 ? 'No se encontró la persona seleccionada.' : `No se pudo consultar el saldo: ${error.message}`;
 			});
 			countDebts(key, index.paidOrders).then((count) => { if (active) debtCount = count ?? null; });
 		}
@@ -117,12 +121,32 @@
 
 	async function saveOrder(event) {
 		event.preventDefault();
-		if (!walletIndex || paid || saving) return;
+		if (saving) return;
+		feedback = { type: 'info', message: '' };
+		if (!walletIndex) {
+			feedback = { type: 'error', message: 'Aún no se ha podido comprobar el estado de los monederos. Espera o vuelve a cargar la página.' };
+			return;
+		}
+		if (paid) return;
 		const personId = personIdFromValue(selectedPerson?.key);
-		if (!personId) return toast.error('Hay que elegir una persona.');
-		if (isNew && debtCount === null) return toast.warning('No se han podido comprobar aún las deudas.');
+		if (!personId) {
+			personError = 'Elige una persona para guardar la comanda.';
+			return;
+		}
+		if (isNew && debtCount === null) {
+			personError = 'No se han podido comprobar las deudas. Espera o vuelve a cargar la página.';
+			return;
+		}
 		if (isNew && debtCount >= 3)
-			return toast.error('Esta persona tiene tres o más comandas en deuda.');
+			return (personError = 'Esta persona tiene tres o más comandas en deuda. No se puede guardar una nueva comanda.');
+		personError = '';
+		let audio;
+		if (isNew && preferences.sound) {
+			try {
+				const AudioContext = window.AudioContext || window.webkitAudioContext;
+				if (AudioContext) { audio = new AudioContext(); audio.resume().catch(() => {}); }
+			} catch {}
+		}
 		saving = true;
 		const docId = isNew ? `${COFFEE_PREFIX}${safeRandomString()}` : order._id;
 		const data = {
@@ -139,12 +163,27 @@
 			else await changeCoffeeOrder(db, docId, () => db.put(doc));
 			toast.success('Comanda guardada correctamente.');
 			if (isNew) {
+				if (preferences.vibrate && navigator.vibrate) { try { navigator.vibrate(150); } catch {} }
+				if (audio) {
+					try {
+						const oscillator = audio.createOscillator();
+						const gain = audio.createGain();
+						oscillator.frequency.value = 660;
+						gain.gain.setValueAtTime(0.08, audio.currentTime);
+						gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.3);
+						oscillator.connect(gain); gain.connect(audio.destination);
+						oscillator.onended = () => audio.close();
+						oscillator.start(); oscillator.stop(audio.currentTime + 0.3);
+					} catch { audio.close(); }
+				}
+				if (preferences.overlay) { try { sessionStorage.setItem('coffee_confirmation_overlay', '1'); } catch {} }
 				goto('/coffee_shop/_next')
 			} else {
 				goto('/coffee_shop/' + id)
 			}
 		} catch (error) {
-			toast.error(`No se pudo guardar la comanda: ${error.message}`);
+			audio?.close();
+			feedback = { type: 'error', message: `No se pudo guardar la comanda. Tus cambios siguen aquí. ${error.message}` };
 			saving = false;
 		} finally {
 			saving = false;
@@ -152,20 +191,24 @@
 	}
 
 	async function deleteOrder() {
-		if (isNew || !walletIndex || paid || !confirm('¿Eliminar esta comanda?')) return;
+		if (isNew || !walletIndex || paid || !confirm(`¿Eliminar la comanda de ${selectedPerson?.label || 'esta persona'}? Esta acción no se puede deshacer.`)) return;
 		try {
 			const db = dbInstance;
 			const { _id, _rev } = order;
 			await changeCoffeeOrder(db, _id, () => db.remove({ _id, _rev }));
 			goto('/coffee_shop');
 		} catch (error) {
-			toast.error(`No se pudo eliminar la comanda: ${error.message}`);
+			feedback = { type: 'error', message: `No se pudo eliminar la comanda: ${error.message}` };
 		}
 	}
 
 	onMount(() => {
 		try {
 			dbInstance = getActiveDb();
+			const key = activePersonKey();
+			if (dbInstance && key) readPreferences(dbInstance, key).then((value) => preferences = value).catch((error) => {
+				feedback = { type: 'error', message: `No se pudieron cargar tus preferencias: ${error.message}` };
+			});
 		} catch (error) {
 			toast.error(error.message);
 		}
@@ -180,7 +223,7 @@
 </script>
 
 {#if feedback.message}
-	<p class="status-banner {feedback.type}">{feedback.message}</p>
+	<p class="status-banner {feedback.type}" role="alert">{feedback.message}</p>
 {/if}
 
 {#if dbInstance && paid}
@@ -213,7 +256,8 @@
 		{/if}
 		<fieldset style="max-width: 400px;">
 			<legend>Detalle de la comanda</legend>
-			<PersonSelector required bind:selected={selectedPerson} />
+			<PersonSelector required closeOnSelect={preferences.closeGroup} bind:selected={selectedPerson} />
+			{#if personError}<p class="status-banner error" role="alert">{personError}</p>{/if}
 			<hr style="margin: 10px auto; max-width: 75%; border-top: 3px dashed #000;" />
 			{#each Object.entries(ORDER_OPTIONS) as [key, { options, fieldIcon, icon }]}
 				<label>
@@ -222,6 +266,7 @@
 						{options}
 						{fieldIcon}
 						{icon}
+						closeOnSelect={preferences.closeGroup}
 						bind:selected={orderDetails[key]}
 					/>
 				</label>
@@ -238,7 +283,7 @@
 			<hr style="margin: 10px auto; max-width: 75%; border: 2.5px dashed #000;" />
 			<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 15px 15px 0;">
 				<!-- If saldo < precio, show the amount of debt (delta) -->
-				{#if saldoMonedero < calculateOrderPrice(orderDetails, prices) / 100}
+				{#if saldoMonedero !== null && saldoMonedero < calculateOrderPrice(orderDetails, prices) / 100}
 					<div
 						class="debt-warning"
 						style="display: flex; flex-direction: column; align-items: center; border: 1px solid #ccc; padding: 5px; border-radius: 5px; gap: 5px"
@@ -263,7 +308,7 @@
 				{/if}
 			</div>
 			<div class="hero3 grid">
-				<GridButton type="submit" label={saving ? 'Guardando...' : 'Guardar'} icon={mdiContentSave} />
+				<GridButton type="submit" label={saving ? 'Guardando...' : 'Guardar'} icon={mdiContentSave} disabled={saving} />
 				{#if !isNew && order._id && walletIndex}
 					<GridButton type="link" href={checkoutHref(order._id)} icon={mdiCashRegister} label="Cobrar comanda" />
 					<GridButton
