@@ -144,6 +144,8 @@
 		<button type="button" onclick={() => { step = 1; error = ''; }}>Siguiente →</button>
 	{:else if step === 1}
 		<h1>Primero... ¡Escanea el código QR de configuración!</h1>
+		{#if hasConfiguration}<p>Ya hay una base de datos configurada, ¿Quieres utilizarla?</p><button type="button" onclick={useExisting} disabled={busy}>Utilizar Base de datos actual</button>{/if}
+		<hr style="margin: 1em 0;" />
 		<p>Usa el código QR de configuración de tu centro.</p>
 		{#if scanning}
 			<video bind:this={video} muted playsinline aria-label="Cámara para escanear el código de configuración"></video>
@@ -151,8 +153,8 @@
 		{:else}
 			<button type="button" onclick={startCamera} disabled={busy}>Abrir cámara</button>
 		{/if}
-		<details><summary>Introducir la configuración manualmente</summary><label>Contenido del código QR<textarea bind:value={qrText} rows="4"></textarea></label><button type="button" onclick={() => configure(qrText)} disabled={busy}>Usar configuración</button></details>
-		{#if hasConfiguration}<p>Ya hay una base de datos configurada.</p><button type="button" onclick={useExisting} disabled={busy}>Usar base de datos actual</button>{/if}
+		<hr style="margin: 1em 0;" />
+		<details><summary><strong>Introducir la configuración manualmente</strong></summary><label>Contenido del código QR<textarea bind:value={qrText} rows="4"></textarea></label><button type="button" onclick={() => configure(qrText)} disabled={busy}>Usar configuración</button></details>
 		{#if busy}<p role="status">Preparando la base de datos y sincronizando si es necesario…</p>{/if}
 	{:else if step === 2}
 		<h1>¡Muy bien! Ahora nos gustaría saber tus preferencias</h1>
