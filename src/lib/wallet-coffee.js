@@ -53,9 +53,7 @@ export async function loadCoffeeCheckout(db, id) {
 
 export const checkoutHref = (orderId) => `/wallets/terminal?coffee=${encodeURIComponent(orderId)}`;
 
-export async function autoCheckoutCoffee(db, { method = 'Tarjeta', onProgress } = {}) {
-	if (!['Efectivo', 'Tarjeta'].includes(method)) throw new Error('Método de cobro no válido.');
-
+export async function pendingCoffeeOrders(db) {
 	const [{ rows: orderRows }, { paidOrders }] = await Promise.all([
 		db.allDocs({
 			startkey: COFFEE_PREFIX,
@@ -65,8 +63,13 @@ export async function autoCheckoutCoffee(db, { method = 'Tarjeta', onProgress } 
 		readPrefix(db, WALLET_PREFIX).then(({ rows }) => walletIndex(rows.map(({ doc }) => doc)))
 	]);
 
-	const orders = orderRows.map(({ doc }) => doc).filter(Boolean);
-	const pending = orders.filter((order) => !paidOrders.has(order._id));
+	return orderRows.map(({ doc }) => doc).filter((order) => order && !paidOrders.has(order._id));
+}
+
+export async function autoCheckoutCoffee(db, { method = 'Tarjeta', onProgress, orderIds } = {}) {
+	if (!['Efectivo', 'Tarjeta'].includes(method)) throw new Error('Método de cobro no válido.');
+	const allowed = orderIds && new Set(orderIds);
+	const pending = (await pendingCoffeeOrders(db)).filter((order) => !allowed || allowed.has(order._id));
 	const result = { total: pending.length, charged: 0, failed: [] };
 
 	for (const order of pending) {

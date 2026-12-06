@@ -3,6 +3,10 @@
 	import GridButton from '$lib/comp/buttons/GridButton.svelte';
 	import { m } from '$lib/paraglide/messages';
 	import { mdiLogin, mdiAccountGroup, mdiSchool, mdiCoffee, mdiWallet, mdiWarehouse, mdiNote, mdiStar, mdiQrcodeScan, mdiCog, mdiNotebook, mdiFood } from '@mdi/js';
+	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { getActiveDbConfig } from '$lib/db';
+	onMount(() => { if (!getActiveDbConfig()) goto('/onboarding'); });
 </script>
 
 <div class="hero3 grid">

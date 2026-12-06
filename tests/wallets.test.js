@@ -13,7 +13,7 @@ import {
 	walletIndex,
 	walletQrKey
 } from '../src/lib/wallets.js';
-import { changeCoffeeOrder, loadCoffeeCheckout } from '../src/lib/wallet-coffee.js';
+import { autoCheckoutCoffee, changeCoffeeOrder, loadCoffeeCheckout, pendingCoffeeOrders } from '../src/lib/wallet-coffee.js';
 import {
 	activityLevel,
 	calendarDays,
@@ -137,6 +137,18 @@ test('coffee uses current price and person, cannot be double charged, and reopen
 	await saveTicket(db, { ...input, draft: { ...draft, Metodo: 'Efectivo' } });
 	assert.deepEqual(await balances(db), [1000, 100]);
 	assert.equal((await db.get(id)).data.Reversiones[0].Monto, 2.4);
+});
+
+test('automatic checkout only charges the orders included in the confirmation', async (t) => {
+	const db = await fixture(t);
+	await db.put({ _id: 'config:precios_cafe', servicio_base: 240 });
+	await db.put({ _id: 'supercafe:first', data: { Persona: 'ana', Comanda: '{}' } });
+	const confirmed = (await pendingCoffeeOrders(db)).map((order) => order._id);
+	await db.put({ _id: 'supercafe:later', data: { Persona: 'ana', Comanda: '{}' } });
+	const result = await autoCheckoutCoffee(db, { orderIds: confirmed });
+	assert.equal(result.charged, 1);
+	assert.equal(result.failed.length, 0);
+	assert.deepEqual((await pendingCoffeeOrders(db)).map((order) => order._id), ['supercafe:later']);
 });
 
 test('calendar totals count completed incomes and expenses, including archived entries, by local date', () => {

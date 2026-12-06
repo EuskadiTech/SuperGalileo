@@ -1,15 +1,15 @@
 <script>
-	let { label, options = [], icon, selected = $bindable() } = $props();
+	let { label, options = [], icon, closeOnSelect = false, selected = $bindable() } = $props();
 	let open = $state(false);
 	let current = $derived(options.find((option) => option.value === selected) || null);
 
 	function selectOption(value) {
 		selected = value;
-		open = false;
+		if (closeOnSelect) open = false;
 	}
 </script>
 
-<details class="picker">
+<details class="picker" bind:open>
 	<summary class="picker-summary">
 		<span class="picker-label">
             <img src={icon} alt="" />

@@ -22,6 +22,7 @@
 	let people = $state({});
 	let loading = $state(true);
 	let changesFeed = $state(null);
+	let actionError = $state('');
 
 	function personFor(order) {
 		return people[order.Persona] || {};
@@ -134,24 +135,29 @@
 			});
 	}
 
-	async function updateState(order, state) {
+	async function updateState(order, event) {
+		const select = event.currentTarget;
+		const state = select.value;
+		actionError = '';
 		try {
 			const { _id, _rev, ...data } = order;
 			const db = dbInstance;
 			await changeCoffeeOrder(db, _id, () => db.put({ _id, _rev, data: { ...data, Estado: state } }));
 		} catch (error) {
-			toast.error(`Error al actualizar la comanda: ${error.message}`);
+			select.value = order.Estado || 'Pedido';
+			actionError = `No se pudo cambiar el estado de la comanda de ${personName(order)}. Sigue en ${order.Estado || 'Pedido'}. ${error.message}`;
 		}
 	}
 
 	async function deleteOrder(order) {
-		if (!confirm(`¿Eliminar la comanda de ${personName(order)}?`)) return;
+		if (!confirm(`¿Eliminar la comanda de ${personName(order)}? Esta acción no se puede deshacer.`)) return;
+		actionError = '';
 		try {
 			const db = dbInstance;
 			const { _id, _rev } = order;
 			await changeCoffeeOrder(db, _id, () => db.remove({ _id, _rev }));
 		} catch (error) {
-			toast.error(`Error al eliminar la comanda: ${error.message}`);
+			actionError = `No se pudo eliminar la comanda de ${personName(order)}: ${error.message}`;
 		}
 	}
 
@@ -192,6 +198,7 @@
 <svelte:head><title>Cocina | Cafetería</title></svelte:head>
 
 <main>
+	{#if actionError}<p class="status-banner error" role="alert">{actionError}</p>{/if}
 	{#if !dbInstance}
 		<div class="empty-state">
 			Configura una base de datos activa en <a href="/settings/database">Ajustes de Base de Datos</a
@@ -237,7 +244,7 @@
 							<label
 								><span>Estado</span><select
 									value={order.Estado || 'Pedido'}
-									onchange={(event) => updateState(order, event.currentTarget.value)}
+									onchange={(event) => updateState(order, event)}
 									>{#each ORDER_STATES as state}<option value={state}>{state}</option
 										>{/each}</select
 								></label

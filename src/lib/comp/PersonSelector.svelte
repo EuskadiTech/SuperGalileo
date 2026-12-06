@@ -3,7 +3,7 @@
 	import { getActiveDb } from '$lib/db';
 	import userGenericIcon from '$lib/assets/user_generic.png';
 
-	let { label = 'Persona', required = false, visibleOnly = false, selected = $bindable(null) } = $props();
+	let { label = 'Persona', required = false, visibleOnly = false, closeOnSelect = false, selected = $bindable(null) } = $props();
 
 	let people = $state([]);
 	let dbInstance = $state(null);
@@ -26,6 +26,7 @@
 
 	function selectPerson(person) {
 		selected = person;
+		if (closeOnSelect) open = false;
 	}
 
 	onMount(() => {
@@ -59,8 +60,8 @@
 	});
 </script>
 
-<details class="picker" class:required={required && selectedForUi === null}>
-	<summary class="picker-summary" onclick={() => (open = !open)} aria-expanded={open}>
+<details class="picker" class:required={required && selectedForUi === null} bind:open>
+	<summary class="picker-summary">
 		<span class="picker-label">
 			<img src={selectedForUi?.image || userGenericIcon} alt="" />
 			{label}</span>
