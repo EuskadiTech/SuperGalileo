@@ -26,6 +26,6 @@ jobs:
         uses: https://codeberg.org/git-pages/action@v2
         with:
           site: https://supergalileo.tech.eus/
-          server: pages.16w.eu
+          server: pages.supermiso.com
           token: ${{ forge.token }}
           source: ./build/
